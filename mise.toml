@@ -1,2 +1,12 @@
 [tools]
-swift = "latest"
+# 6.4.4 records the wrong SDK version (13.0) in the app, which changes how macOS
+# draws it. Before upgrading, check the sdk line in: otool -l <binary>
+swift = "6.3"
+
+[env]
+# The macOS 27 SDK's SwiftUI needs a macro plugin that only ships with Xcode,
+# so build against 26.5 everywhere. CI's runner has the same SDK.
+SDKROOT = "{{ exec(command='xcrun --sdk macosx26.5 --show-sdk-path') }}"
+
+[settings]
+experimental = true
