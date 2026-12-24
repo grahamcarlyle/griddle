@@ -7,10 +7,11 @@ import Testing
 struct WindowEdgeGridTests {
     let area = CGRect(x: 0, y: 25, width: 1920, height: 1055)
 
-    /// Column and row lines in points, including the edges of the area.
-    private func lines(_ windows: [CGRect], focused: CGRect? = nil, area: CGRect? = nil) -> (x: [Int], y: [Int]) {
+    /// Column and row lines in points, including the edges of the area. Leaves out splitting unless asked.
+    private func lines(_ windows: [CGRect], focused: CGRect? = nil, area: CGRect? = nil, minDivisions: Int = 1) -> (x: [Int], y: [Int]) {
         let area = area ?? self.area
-        let layout = WindowEdgeGrid.layout(from: .windowEdges, windows: WindowArrangement(focused: focused, others: windows), area: area)
+        let layout = WindowEdgeGrid.layout(from: .windowEdges, windows: WindowArrangement(focused: focused, others: windows), area: area,
+                                           minDivisions: minDivisions)
         return (layout.columnOffsets().map { Int((area.minX + $0 * area.width).rounded()) },
                 layout.rowOffsets().map { Int((area.minY + $0 * area.height).rounded()) })
     }
@@ -22,7 +23,29 @@ struct WindowEdgeGridTests {
         #expect(result.y == [25, 665, 1080])
     }
 
-    @Test("with no other windows, one cell fills the screen")
+    @Test("big cells are split evenly until there are three columns and rows")
+    func splits() {
+        func split(_ windows: [CGRect], focused: CGRect? = nil, area: CGRect? = nil) -> (x: [Int], y: [Int]) {
+            lines(windows, focused: focused, area: area, minDivisions: WindowEdgeGrid.minDivisions)
+        }
+        // No windows: an even 3×3
+        #expect(split([]).x == [0, 640, 1280, 1920])
+        #expect(split([]).y == [25, 377, 728, 1080])
+        // One window: its edge stays, and the bigger side is halved
+        let one = split([], focused: CGRect(x: 0, y: 25, width: 1200, height: 1055))
+        #expect(one.x == [0, 600, 1200, 1920])
+        #expect(one.y == [25, 377, 728, 1080])
+        #expect(split([CGRect(x: 0, y: 25, width: 500, height: 1055)]).x == [0, 500, 1210, 1920])
+        // Three or more from the windows: left alone
+        let columns = [CGRect(x: 0, y: 25, width: 300, height: 1055), CGRect(x: 300, y: 25, width: 400, height: 1055),
+                       CGRect(x: 700, y: 25, width: 500, height: 1055)]
+        #expect(split(columns).x == [0, 300, 700, 1200, 1920])
+        #expect(split(Array(columns.prefix(2))).x == [0, 300, 700, 1920])
+        // Never into cells that are too small
+        #expect(split([], area: CGRect(x: 0, y: 0, width: 400, height: 300)).x == [0, 200, 400])
+    }
+
+    @Test("with no windows, there are no lines")
     func noWindows() {
         #expect(lines([]).x == [0, 1920])
         #expect(lines([]).y == [25, 1080])
@@ -103,13 +126,13 @@ struct WindowEdgeGridTests {
             CGRect(x: 0, y: 25, width: 760, height: 1055), CGRect(x: 760, y: 25, width: 560, height: 640),
         ])
         let layout = WindowEdgeGrid.layout(from: .windowEdges, windows: windows, area: area)
-        #expect(WindowEdgeGrid.occupiedCells(in: layout, windows: windows, on: system.mainScreen!) == [0, 1, 3])
+        #expect(WindowEdgeGrid.occupiedCells(in: layout, windows: windows, on: system.mainScreen!) == [0, 1, 3, 4, 6])
     }
 }
 
 @Suite("Window Edges layout")
 struct WindowEdgesLayoutTests {
-    let q: UInt16 = 12, w: UInt16 = 13, e: UInt16 = 14, d: UInt16 = 2, right: UInt16 = 124
+    let q: UInt16 = 12, w: UInt16 = 13, e: UInt16 = 14, r: UInt16 = 15, c: UInt16 = 8, right: UInt16 = 124
 
     private func makeSystem() -> SimulatedDisplaySystem {
         let system = SimulatedDisplaySystem()
@@ -139,7 +162,7 @@ struct WindowEdgesLayoutTests {
         let hud = HUDController(config: config, displaySystem: system, inputSource: ScriptedInputSource(), presenter: NullHUDPresenter())
         hud.showHUD()
         hud.handleKeyDown(keyCode: e, shiftHeld: false)
-        hud.handleKeyDown(keyCode: d, shiftHeld: false)
+        hud.handleKeyDown(keyCode: c, shiftHeld: false)
         #expect(isClose(system.focusedWindow?.frame, CGRect(x: 1320, y: 25, width: 600, height: 1055)))
         #expect(!hud.isHUDVisible)
     }
@@ -150,13 +173,14 @@ struct WindowEdgesLayoutTests {
         let manager = HotkeyManager(config: config, displaySystem: system, inputSource: ScriptedInputSource())
         #expect(manager.gridHotKeyCodes.count == 18)
         manager.handleGridKey(e)
-        #expect(isClose(system.focusedWindow?.frame, CGRect(x: 1320, y: 25, width: 600, height: 640)))
+        #expect(isClose(system.focusedWindow?.frame, CGRect(x: 1320, y: 25, width: 600, height: 320)))
 
         system.windows.remove(at: 1)
+        let expected = CGRect(x: 760, y: 25, width: 580, height: 1055.0 / 3)
         manager.handleGridKey(w)
-        #expect(isClose(system.focusedWindow?.frame, CGRect(x: 760, y: 25, width: 1160, height: 1055)))
-        manager.handleGridKey(e) // No such cell now
-        #expect(isClose(system.focusedWindow?.frame, CGRect(x: 760, y: 25, width: 1160, height: 1055)))
+        #expect(isClose(system.focusedWindow?.frame, expected))
+        manager.handleGridKey(r) // No such cell
+        #expect(isClose(system.focusedWindow?.frame, expected))
     }
 
     @Test("resizing with Shift+arrow applies to the move but isn't saved")

@@ -187,7 +187,7 @@ struct DemoSequence {
             DemoStep(
                 description: "Second key — window fills the gap",
                 hold: 2.0,
-                actions: [.cellKey(col: 2, row: 1)]
+                actions: [.cellKey(col: 2, row: 2)]
             ),
         ]
     )

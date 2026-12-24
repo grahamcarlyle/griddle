@@ -18,6 +18,8 @@ enum WindowEdgeGrid {
     /// Three rows at most, so that letter keys never need a second key press.
     static let maxColumns = 6
     static let maxRows = 3
+    /// When windows give fewer columns or rows than this, the biggest are split evenly to make it up.
+    static let minDivisions = 3
 
     /// Lines closer together than this would make cells too small to be useful.
     private static let minCellSize = CGSize(width: 160, height: 120)
@@ -29,21 +31,22 @@ enum WindowEdgeGrid {
     /// `base` with its grid replaced by one that follows the windows within `area`.
     ///
     /// The window being moved only counts when it's the only one to be seen.
-    static func layout(from base: GridLayout, windows: WindowArrangement, area: CGRect) -> GridLayout {
+    static func layout(from base: GridLayout, windows: WindowArrangement, area: CGRect,
+                       minDivisions: Int = minDivisions) -> GridLayout {
         var clipped = visibleOthers(in: windows, area: area)
         if clipped.isEmpty, let focused = windows.focused?.intersection(area), !focused.isEmpty {
             clipped = [focused]
         }
         let transposed = clipped.map(\.transposed)
 
-        let columns = sizes(
-            lines: lines(from: verticalEdges(of: clipped), start: area.minX, end: area.maxX,
-                         minGap: minCellSize.width, limit: maxColumns - 1),
-            start: area.minX, end: area.maxX)
-        let rows = sizes(
-            lines: lines(from: verticalEdges(of: transposed), start: area.minY, end: area.maxY,
-                         minGap: minCellSize.height, limit: maxRows - 1),
-            start: area.minY, end: area.maxY)
+        let columnLines = lines(from: verticalEdges(of: clipped), start: area.minX, end: area.maxX,
+                                minGap: minCellSize.width, limit: maxColumns - 1)
+        let rowLines = lines(from: verticalEdges(of: transposed), start: area.minY, end: area.maxY,
+                             minGap: minCellSize.height, limit: maxRows - 1)
+        let columns = split(sizes(lines: columnLines, start: area.minX, end: area.maxX),
+                            into: minDivisions, minSize: minCellSize.width)
+        let rows = split(sizes(lines: rowLines, start: area.minY, end: area.maxY),
+                         into: minDivisions, minSize: minCellSize.height)
 
         var layout = GridLayout.uniform(id: base.id, name: base.name, columns: columns.count, rows: rows.count)
         layout.kind = base.kind
@@ -138,6 +141,22 @@ enum WindowEdgeGrid {
 
     private static func sizes(lines: [CGFloat], start: CGFloat, end: CGFloat) -> [CGFloat] {
         zip([start] + lines, lines + [end]).map { $1 - $0 }
+    }
+
+    /// Splits the biggest sizes into equal parts until there are `count` in all.
+    /// The boundaries between the original sizes stay where they are.
+    private static func split(_ sizes: [CGFloat], into count: Int, minSize: CGFloat) -> [CGFloat] {
+        var parts = sizes.map { _ in 1 }
+        while parts.reduce(0, +) < count {
+            // The first of any equally big ones, so the result doesn't vary
+            var biggest = 0
+            for i in sizes.indices where sizes[i] / CGFloat(parts[i]) > sizes[biggest] / CGFloat(parts[biggest]) + 0.5 {
+                biggest = i
+            }
+            guard sizes[biggest] / CGFloat(parts[biggest] + 1) >= minSize else { break }
+            parts[biggest] += 1
+        }
+        return zip(sizes, parts).flatMap { size, parts in Array(repeating: size / CGFloat(parts), count: parts) }
     }
 
     /// Averages 1, like the weights of a saved layout, so Shift+arrow changes them by as much.

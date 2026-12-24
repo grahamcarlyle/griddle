@@ -22,7 +22,7 @@ Use arrow keys to move a cursor through the grid without memorising key bindings
 
 ## Window Edges
 
-The Window Edges layout lines its grid up with the edges of your other windows each time you open the overlay. The gaps stand out, and cells that are already filled are fainter. If no other windows are in view, it uses the edges of the focused window.
+The Window Edges layout lines its grid up with the edges of your other windows each time you open the overlay. The gaps stand out, and cells that are already filled are fainter. Big cells are split evenly to give you at least three columns and three rows. If no other windows are in view, it uses the edges of the focused window.
 
 ![Window Edges](../screenshots/window-edges.png)
 
