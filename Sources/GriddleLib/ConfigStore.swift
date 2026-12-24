@@ -67,6 +67,22 @@ public class ConfigStore: ObservableObject {
         config.activeLayoutID = id
     }
 
+    /// Whether a modifier can be turned off. The last one can't be.
+    func canTurnOffModifier(_ key: String) -> Bool {
+        config.modifier.activeKeys != [key]
+    }
+
+    /// Turns a modifier on or off. Does nothing if that would leave no modifiers.
+    func setModifier(_ key: String, isOn: Bool) {
+        var keys = config.modifier.keys.filter { $0.lowercased() != key }
+        if isOn {
+            keys.append(key)
+        } else if !canTurnOffModifier(key) {
+            return
+        }
+        config.modifier.keys = keys
+    }
+
     public func addLayout(_ layout: GridLayout) {
         config.layouts.append(layout)
         sortLayouts()

@@ -45,7 +45,7 @@ See the **[visual feature guide](docs/features.md)** for animated demos of each 
 - **Per-screen layouts** — assign different grids to different monitors
 - **HUD themes** — System, Green, High Contrast, Purple, or Orange
 - **Cycle layouts** — modifier + Space to cycle forward, Shift+modifier+Space to cycle backward (configurable key)
-- **Configurable modifiers** — any combination of Ctrl, Option, Cmd
+- **Configurable modifiers** — any combination of Ctrl, Option, Cmd (at least one)
 - **Runs in the menu bar** — no Dock icon, minimal footprint
 - **Launch at login** — start tiling automatically
 

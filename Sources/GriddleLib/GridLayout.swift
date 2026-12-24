@@ -165,10 +165,20 @@ public struct GriddleConfig: Codable {
 
     public struct ModifierConfig: Codable {
         /// Key modifiers used for grid bindings: "ctrl", "alt", "cmd"
+        ///
+        /// Must include at least one of them: with none, plain letter keys become global hotkeys.
         public var keys: [String]
+
+        static let supportedKeys = ["ctrl", "alt", "cmd"]
+        static let `default` = ModifierConfig(keys: ["ctrl", "alt"])
 
         public init(keys: [String]) {
             self.keys = keys
+        }
+
+        /// The supported modifiers that are on, leaving out any unrecognised keys.
+        var activeKeys: [String] {
+            Self.supportedKeys.filter { key in keys.contains { $0.lowercased() == key } }
         }
     }
 
@@ -192,7 +202,7 @@ public struct GriddleConfig: Codable {
         var decodedModifier = try container.decode(ModifierConfig.self, forKey: .modifier)
         // Shift is reserved for the reverse-cycle hotkey; drop it from any legacy config.
         decodedModifier.keys = decodedModifier.keys.filter { $0.lowercased() != "shift" }
-        modifier = decodedModifier
+        modifier = decodedModifier.activeKeys.isEmpty ? .default : decodedModifier
         keyStyle = try container.decodeIfPresent(KeyStyle.self, forKey: .keyStyle) ?? .spatial
         hudTheme = try container.decodeIfPresent(HUDTheme.self, forKey: .hudTheme) ?? .system
         cycleKey = try container.decodeIfPresent(CycleKey.self, forKey: .cycleKey) ?? .space
@@ -233,7 +243,7 @@ public struct GriddleConfig: Codable {
                 .uniform(id: "3x2", name: "3×2", columns: 3, rows: 2),
                 .uniform(id: "3x3", name: "3×3", columns: 3, rows: 3),
             ],
-            modifier: ModifierConfig(keys: ["ctrl", "alt"])
+            modifier: .default
         )
     }
 }

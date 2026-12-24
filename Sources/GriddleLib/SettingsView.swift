@@ -229,18 +229,18 @@ public struct SettingsView: View {
                 DisclosureGroup(isExpanded: $hotkeysExpanded) {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
-                            ForEach(["ctrl", "alt", "cmd"], id: \.self) { key in
+                            ForEach(GriddleConfig.ModifierConfig.supportedKeys, id: \.self) { key in
                                 Toggle(key, isOn: Binding(
-                                    get: { configStore.config.modifier.keys.contains(key) },
+                                    get: { configStore.config.modifier.activeKeys.contains(key) },
                                     set: { isOn in
-                                        var keys = configStore.config.modifier.keys
-                                        if isOn { keys.append(key) } else { keys.removeAll(where: { $0 == key }) }
-                                        configStore.config.modifier.keys = keys
+                                        configStore.setModifier(key, isOn: isOn)
                                         hotkeyManager.update(config: configStore.config)
                                     }
                                 ))
                                 .toggleStyle(.button)
                                 .controlSize(.small)
+                                .disabled(!configStore.canTurnOffModifier(key))
+                                .help(configStore.canTurnOffModifier(key) ? "" : "At least one modifier is needed. Turn on another one first.")
                             }
                         }
 
