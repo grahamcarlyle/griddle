@@ -328,7 +328,7 @@ public struct SettingsView: View {
                     }
 
                 HStack {
-                    Text(versionLabel)
+                    Text(Self.versionLabel(info: Bundle.main.infoDictionary ?? [:]))
                         .font(.caption2)
                         .foregroundColor(.secondary)
                     Spacer()
@@ -343,9 +343,13 @@ public struct SettingsView: View {
 
     // MARK: - Version
 
-    private var versionLabel: String {
-        if let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String, !v.isEmpty {
+    /// Release builds show their version; local builds show when `build.sh` built them.
+    static func versionLabel(info: [String: Any]) -> String {
+        if let v = info["CFBundleShortVersionString"] as? String, !v.isEmpty {
             return "v\(v)"
+        }
+        if let date = info["GriddleBuildDate"] as? String, !date.isEmpty {
+            return "dev (built \(date))"
         }
         return "dev"
     }

@@ -19,6 +19,10 @@ if [ -n "${GRIDDLE_VERSION:-}" ]; then
     <string>$GRIDDLE_VERSION</string>
     <key>CFBundleVersion</key>
     <string>$GRIDDLE_VERSION</string>"
+else
+    # Shown next to "dev" in Settings, to tell local builds apart.
+    VERSION_KEYS="    <key>GriddleBuildDate</key>
+    <string>$(date '+%Y-%m-%d %H:%M')</string>"
 fi
 
 cat > "$APP_DIR/Info.plist" << EOF
