@@ -561,12 +561,23 @@ struct FittedControl<Control: View>: View {
     @ViewBuilder var control: () -> Control
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            control().fixedSize()
-            control()
-        }
-        .labelsHidden()
-        .layoutPriority(1)
+        NaturalWidthLayout { control() }
+            .labelsHidden()
+            .layoutPriority(1)
+    }
+}
+
+/// Does the same job as ViewThatFits, which made opening a section take hundreds of milliseconds.
+private struct NaturalWidthLayout: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let control = subviews.first else { return .zero }
+        let natural = control.sizeThatFits(.unspecified)
+        guard let width = proposal.width, width < natural.width else { return natural }
+        return control.sizeThatFits(ProposedViewSize(width: width, height: natural.height))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
     }
 }
 
