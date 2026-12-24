@@ -2,13 +2,6 @@ import Cocoa
 import ApplicationServices
 import GriddleLib
 
-// MARK: - Accessibility permission check
-
-func checkAccessibilityPermission() -> Bool {
-    let options: NSDictionary = [kAXTrustedCheckOptionPrompt.takeRetainedValue() as NSString: false]
-    return AXIsProcessTrustedWithOptions(options)
-}
-
 // MARK: - App entry point
 
 let app = NSApplication.shared
@@ -41,7 +34,7 @@ var cancellable = configStore.$config.sink { newConfig in
 }
 
 // Check accessibility permission, polling until granted or user quits
-while !checkAccessibilityPermission() {
+while !AXIsProcessTrusted() {
     NSLog("Griddle: Accessibility permission not granted")
     let alert = NSAlert()
     alert.messageText = "Accessibility Permission Required"

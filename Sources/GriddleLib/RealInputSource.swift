@@ -101,8 +101,10 @@ public class RealInputSource: InputSource {
         CGEvent.tapEnable(tap: tap, enable: true)
     }
 
-    private static let eventTapCallback: CGEventTapCallBack = { (proxy, type, event, refcon) -> Unmanaged<CGEvent>? in
-        guard let refcon = refcon else { return Unmanaged.passRetained(event) }
+    /// The system releases the event it passed in, so pass it back unretained; retaining it here
+    /// would leak one event per key press.
+    static let eventTapCallback: CGEventTapCallBack = { (proxy, type, event, refcon) -> Unmanaged<CGEvent>? in
+        guard let refcon = refcon else { return Unmanaged.passUnretained(event) }
         let source = Unmanaged<RealInputSource>.fromOpaque(refcon).takeUnretainedValue()
 
         guard type == .keyDown else {
@@ -111,19 +113,19 @@ public class RealInputSource: InputSource {
                     CGEvent.tapEnable(tap: tap, enable: true)
                 }
             }
-            return Unmanaged.passRetained(event)
+            return Unmanaged.passUnretained(event)
         }
 
         // Any key press means the modifiers are part of a shortcut, ours or another app's.
         source.cancelModifierTap()
 
-        guard let handler = source.handler else { return Unmanaged.passRetained(event) }
+        guard let handler = source.handler else { return Unmanaged.passUnretained(event) }
 
         let keyCode = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
         let shiftHeld = CGEventFlags(rawValue: event.flags.rawValue & CGEventFlags.maskShift.rawValue).contains(.maskShift)
 
         let consumed = handler.handleKeyDown(keyCode: keyCode, shiftHeld: shiftHeld)
-        return consumed ? nil : Unmanaged.passRetained(event)
+        return consumed ? nil : Unmanaged.passUnretained(event)
     }
 
     private func removeEventTap() {
