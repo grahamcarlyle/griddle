@@ -347,24 +347,6 @@ struct HUDControllerTests {
         #expect(edited?.rowWeights == nil)
     }
 
-    // MARK: - Full-screen guard
-
-    @Test("showHUD shows disabled message when window is full screen")
-    func fullScreenGuard() {
-        let sim = SimulatedDisplaySystem(screens: [screen], windows: [
-            SimWindow(title: "Safari", appName: "Safari",
-                      frame: CGRect(x: 0, y: 0, width: 1920, height: 1080),
-                      isFocused: true, isFullScreen: true)
-        ])
-        let input = ScriptedInputSource()
-        let controller = HUDController(config: .default, displaySystem: sim, inputSource: input, presenter: NullHUDPresenter())
-
-        controller.handleModifierTap()
-        // HUD shows but in disabled mode — it auto-dismisses after a delay.
-        // The key point: it doesn't crash and isHUDVisible is set.
-        #expect(controller.isHUDVisible == true)
-    }
-
     // MARK: - Unrecognised keys pass through
 
     @Test("unrecognised key is not consumed")

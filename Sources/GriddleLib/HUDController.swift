@@ -11,6 +11,10 @@ public class HUDController: InputHandler {
     private var activeKeyMap: KeyMap?
     private var activeScreen: ScreenInfo?
 
+    /// Closes the "exit full screen" message, and is non-nil while it's showing. The message isn't
+    /// the HUD: `isHUDVisible` stays false, so keys still reach the full-screen app.
+    private var messageTimeout: DispatchWorkItem?
+
     // Prefix key state
     private struct PrefixState {
         let prefixKeyCode: UInt16
@@ -59,6 +63,7 @@ public class HUDController: InputHandler {
 
     public func update(config: GriddleConfig) {
         self.config = config
+        dismissMessage()
         if isHUDVisible {
             dismissHUD()
         }
@@ -69,6 +74,8 @@ public class HUDController: InputHandler {
     public func handleModifierTap() {
         if isHUDVisible {
             dismissHUD()
+        } else if messageTimeout != nil && displaySystem.isFocusedWindowFullScreen() {
+            dismissMessage()
         } else {
             showHUD()
         }
@@ -82,6 +89,10 @@ public class HUDController: InputHandler {
 
     @discardableResult
     public func handleKeyDown(keyCode: UInt16, shiftHeld: Bool) -> Bool {
+        if messageTimeout != nil && keyCode == Self.escapeKeyCode {
+            dismissMessage()
+            return true
+        }
         guard isHUDVisible else { return false }
 
         let effectiveShift = shiftHeld && !shiftSuppressedUntilRelease
@@ -143,10 +154,11 @@ public class HUDController: InputHandler {
 
     public func showHUD() {
         guard !isHUDVisible else { return }
+        dismissMessage()
 
         // In native full-screen, tiling can't work — show a brief message instead
         if displaySystem.isFocusedWindowFullScreen() {
-            showDisabledHUD(message: "Exit full screen to tile")
+            showMessage("Exit full screen to tile")
             return
         }
 
@@ -173,15 +185,21 @@ public class HUDController: InputHandler {
         updateResizePreview()
     }
 
-    private func showDisabledHUD(message: String) {
-        guard let screen = displaySystem.mainScreen else { return }
+    private func showMessage(_ message: String) {
+        guard let screen = displaySystem.screenForFocusedWindow() ?? displaySystem.mainScreen else { return }
 
         presenter.showDisabledOverlay(on: screen, message: message, theme: config.hudTheme)
-        self.isHUDVisible = true
 
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
-            self?.dismissHUD()
-        }
+        let timeout = DispatchWorkItem { [weak self] in self?.dismissMessage() }
+        messageTimeout = timeout
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: timeout)
+    }
+
+    private func dismissMessage() {
+        guard let timeout = messageTimeout else { return }
+        timeout.cancel()
+        messageTimeout = nil
+        presenter.dismiss()
     }
 
     private func dismissHUD() {
