@@ -33,6 +33,7 @@ public class StatusBarController: NSObject, NSPopoverDelegate {
     private func setupPopover() {
         popover = NSPopover()
         popover.behavior = .transient
+        popover.animates = false // Including resizing when a section is opened or closed
         popover.delegate = self
         let hostingController = NSHostingController(
             rootView: SettingsView(configStore: configStore, hotkeyManager: hotkeyManager, screens: displaySystem.screens)

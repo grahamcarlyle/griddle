@@ -584,7 +584,7 @@ struct DisclosureSection<Content: View, LabelView: View, Accessory: View>: View 
         VStack(alignment: .leading, spacing: spacing) {
             HStack {
                 Button {
-                    withAnimation { isExpanded.toggle() }
+                    isExpanded.toggle()
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "chevron.right")
