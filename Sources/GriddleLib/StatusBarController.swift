@@ -26,11 +26,41 @@ public class StatusBarController: NSObject, NSPopoverDelegate {
     private func setupStatusItem() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let button = statusItem.button {
-            button.image = NSImage(systemSymbolName: "grid", accessibilityDescription: "Griddle")
+            button.image = Self.menuBarIcon()
             button.action = #selector(togglePopover)
             button.target = self
             button.sendAction(on: .leftMouseDown) // Open on press, like a menu
         }
+    }
+
+    /// A 3×3 grid on a slightly raised plate. The system "grid" symbol has no border, so it looks like a hash.
+    ///
+    /// Lines are 1 point and cells 4 points, on whole points, so that they come out even on non-Retina screens.
+    static func menuBarIcon() -> NSImage {
+        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { rect in
+            let plate = NSRect(x: 1, y: 1, width: 16, height: 16)
+            NSColor.black.set()
+
+            // The border and the raised side: the plate swept down and to the right, around the cells.
+            NSGraphicsContext.saveGraphicsState()
+            let aroundCells = NSBezierPath(rect: rect)
+            aroundCells.append(NSBezierPath(roundedRect: plate.insetBy(dx: 1, dy: 1), xRadius: 2, yRadius: 2))
+            aroundCells.windingRule = .evenOdd
+            aroundCells.addClip()
+            for offset in [0, 0.25, 0.5] {
+                NSBezierPath(roundedRect: plate.offsetBy(dx: offset, dy: -offset), xRadius: 3, yRadius: 3).fill()
+            }
+            NSGraphicsContext.restoreGraphicsState()
+
+            for line in [CGFloat(5), 10] {
+                NSRect(x: plate.minX + line, y: plate.minY, width: 1, height: plate.height).fill()
+                NSRect(x: plate.minX, y: plate.minY + line, width: plate.width, height: 1).fill()
+            }
+            return true
+        }
+        image.isTemplate = true // Drawn in the menu bar's own colour
+        image.accessibilityDescription = "Griddle"
+        return image
     }
 
     private func setupPopover() {
