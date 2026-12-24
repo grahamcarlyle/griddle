@@ -1,9 +1,34 @@
 import Cocoa
 
+/// Detects a tap of the modifier keys: pressed and released with no other key in between.
+struct ModifierTapDetector {
+    private var held = false
+    private var armed = false
+
+    /// Call on every modifier change with whether all the required modifiers are down.
+    /// Returns true when that completes a tap.
+    mutating func modifiersChanged(held nowHeld: Bool) -> Bool {
+        defer { held = nowHeld }
+        if nowHeld {
+            // Only arm on the initial press, so that pressing or releasing Shift while the
+            // modifiers stay down doesn't undo a cancel.
+            if !held { armed = true }
+            return false
+        }
+        defer { armed = false }
+        return armed
+    }
+
+    /// Call when the modifiers turn out to be part of a shortcut.
+    mutating func cancel() {
+        armed = false
+    }
+}
+
 /// Real input source that uses NSEvent modifier monitoring and CGEvent tap.
 public class RealInputSource: InputSource {
     private var modifierKeys: [String]
-    private var modifiersTapped = false
+    private var tapDetector = ModifierTapDetector()
     private var lastShiftHeld = false
     private var flagsMonitor: Any?
     private var eventTap: CFMachPort?
@@ -19,7 +44,7 @@ public class RealInputSource: InputSource {
     }
 
     public func cancelModifierTap() {
-        modifiersTapped = false
+        tapDetector.cancel()
     }
 
     // MARK: - InputSource Protocol
@@ -45,10 +70,7 @@ public class RealInputSource: InputSource {
         let currentFlags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         let modifiersHeld = currentFlags.contains(requiredFlags)
 
-        if modifiersHeld {
-            modifiersTapped = true
-        } else if modifiersTapped {
-            modifiersTapped = false
+        if tapDetector.modifiersChanged(held: modifiersHeld) {
             handler?.handleModifierTap()
         }
 
@@ -91,6 +113,9 @@ public class RealInputSource: InputSource {
             }
             return Unmanaged.passRetained(event)
         }
+
+        // Any key press means the modifiers are part of a shortcut, ours or another app's.
+        source.cancelModifierTap()
 
         guard let handler = source.handler else { return Unmanaged.passRetained(event) }
 
