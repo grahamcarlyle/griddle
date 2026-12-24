@@ -1,6 +1,9 @@
 name: Build
 
-on: [push]
+on:
+  push:
+  # Running this by hand on main always publishes, even when the app hasn't changed.
+  workflow_dispatch:
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -66,8 +69,25 @@ jobs:
           name: Griddle
           path: Griddle.zip
 
-      - name: Publish latest release
+      # Every push is checked, but only changes to the app itself are published.
+      - name: Decide whether to publish
+        id: release
         if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          publish=true
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            last=$(gh release view --json tagName --jq .tagName)
+            git fetch --depth=1 origin "refs/tags/${last}:refs/tags/${last}"
+            echo "Last release: $last"
+            publish=$(.github/scripts/app-changed.sh "${last}")
+          fi
+          echo "publish=$publish" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Publish latest release
+        if: steps.release.outputs.publish == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
@@ -85,7 +105,7 @@ jobs:
 
       - name: Publish versioned release
         id: versioned_release
-        if: github.ref == 'refs/heads/main'
+        if: steps.release.outputs.publish == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ github.run_number }}
@@ -108,7 +128,7 @@ jobs:
             After granting Accessibility permission, the app will appear as "Griddle (build ${{ github.run_number }})" in System Settings. You can remove old build entries from the Accessibility list.
 
       - name: Bump cask in homebrew-tap
-        if: github.ref == 'refs/heads/main'
+        if: steps.release.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ secrets.TAP_REPO_PAT }}
           VERSION: ${{ github.run_number }}
