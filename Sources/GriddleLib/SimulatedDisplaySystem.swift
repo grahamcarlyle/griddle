@@ -49,7 +49,7 @@ public class SimulatedDisplaySystem: DisplaySystem {
 
     public func screenForFocusedWindow() -> ScreenInfo? {
         guard let focused = windows.first(where: \.isFocused) else { return mainScreen }
-        return simulatedScreens.first { $0.frame.contains(focused.frame.origin) } ?? mainScreen
+        return simulatedScreens.containing(focused.frame.origin) ?? mainScreen
     }
 
     public func isFocusedWindowFullScreen() -> Bool {

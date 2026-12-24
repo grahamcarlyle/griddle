@@ -74,9 +74,10 @@ public class PanelHUDPresenter: HUDPresenter {
         overlayView?.showLayoutNameBanner(name)
     }
 
+    /// Makes a panel covering `frame`, given in ScreenInfo's AX/Quartz coordinates.
     private func makePanel(frame: CGRect) -> NSPanel {
         let panel = NSPanel(
-            contentRect: frame,
+            contentRect: frame.flippedVertically(primaryScreenHeight: RealDisplaySystem.primaryScreenHeight),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false

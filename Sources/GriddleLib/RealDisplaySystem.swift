@@ -16,6 +16,11 @@ public class RealDisplaySystem: DisplaySystem {
         NSScreen.main.map { screenInfo(from: $0) }
     }
 
+    /// Height of the primary screen, which both AppKit and AX/Quartz coordinates are relative to.
+    static var primaryScreenHeight: CGFloat {
+        CGDisplayBounds(CGMainDisplayID()).height
+    }
+
     // MARK: - Focused window
 
     public func screenForFocusedWindow() -> ScreenInfo? {
@@ -25,9 +30,8 @@ public class RealDisplaySystem: DisplaySystem {
               let posVal = posValue else { return nil }
         var pos = CGPoint.zero
         AXValueGetValue(posVal as! AXValue, .cgPoint, &pos)
-        let screens = NSScreen.screens
-        let screen = screens.first(where: { $0.frame.contains(pos) }) ?? NSScreen.main ?? screens.first
-        return screen.map { screenInfo(from: $0) }
+        let screens = self.screens
+        return screens.containing(pos) ?? mainScreen ?? screens.first
     }
 
     public func isFocusedWindowFullScreen() -> Bool {
@@ -101,26 +105,11 @@ public class RealDisplaySystem: DisplaySystem {
     // MARK: - NSScreen → ScreenInfo conversion
 
     private func screenInfo(from screen: NSScreen) -> ScreenInfo {
-        let name = screen.localizedName
-        let origin = screen.frame.origin
-        let id = "\(name) @ \(Int(origin.x)),\(Int(origin.y))"
-
-        // Convert AppKit visibleFrame (bottom-left origin) to AX/Quartz (top-left origin)
-        let displayBounds = CGDisplayBounds(CGMainDisplayID())
-        let visibleAppKit = screen.visibleFrame
-        let flippedY = displayBounds.height - visibleAppKit.origin.y - visibleAppKit.height
-        let visibleFrame = CGRect(
-            x: visibleAppKit.origin.x,
-            y: flippedY,
-            width: visibleAppKit.width,
-            height: visibleAppKit.height
-        )
-
-        return ScreenInfo(
-            id: id,
-            localizedName: name,
-            frame: screen.frame,
-            visibleFrame: visibleFrame
+        ScreenInfo(
+            localizedName: screen.localizedName,
+            appKitFrame: screen.frame,
+            appKitVisibleFrame: screen.visibleFrame,
+            primaryScreenHeight: Self.primaryScreenHeight
         )
     }
 }

@@ -1,17 +1,46 @@
 import Foundation
 
 /// Information about a display screen, decoupled from NSScreen.
+///
+/// Frames use AX/Quartz coordinates (origin at the primary screen's top left, y down), the same
+/// as window positions. Convert with `flippedVertically` before passing them to AppKit.
 public struct ScreenInfo: Identifiable, Hashable {
     public let id: String           // stable key for per-screen config (replaces screenKey)
     public let localizedName: String
     public let frame: CGRect
-    public let visibleFrame: CGRect // in AX/Quartz coordinates (top-left origin)
+    public let visibleFrame: CGRect // excludes the menu bar and Dock
 
     public init(id: String, localizedName: String, frame: CGRect, visibleFrame: CGRect) {
         self.id = id
         self.localizedName = localizedName
         self.frame = frame
         self.visibleFrame = visibleFrame
+    }
+
+    /// Creates a ScreenInfo from NSScreen's AppKit frames (bottom-left origin).
+    init(localizedName: String, appKitFrame: CGRect, appKitVisibleFrame: CGRect, primaryScreenHeight: CGFloat) {
+        self.init(
+            // Built from the AppKit origin: this is a key in saved configs, so it can't change.
+            id: "\(localizedName) @ \(Int(appKitFrame.origin.x)),\(Int(appKitFrame.origin.y))",
+            localizedName: localizedName,
+            frame: appKitFrame.flippedVertically(primaryScreenHeight: primaryScreenHeight),
+            visibleFrame: appKitVisibleFrame.flippedVertically(primaryScreenHeight: primaryScreenHeight)
+        )
+    }
+}
+
+extension CGRect {
+    /// Converts between AppKit (bottom-left origin) and AX/Quartz (top-left origin) coordinates.
+    /// Both are relative to the primary screen, so the same conversion works in either direction.
+    func flippedVertically(primaryScreenHeight: CGFloat) -> CGRect {
+        CGRect(x: minX, y: primaryScreenHeight - maxY, width: width, height: height)
+    }
+}
+
+extension Sequence where Element == ScreenInfo {
+    /// The screen containing `point`, given in AX/Quartz coordinates.
+    func containing(_ point: CGPoint) -> ScreenInfo? {
+        first { $0.frame.contains(point) }
     }
 }
 

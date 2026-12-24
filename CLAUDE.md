@@ -25,6 +25,7 @@ swift test                      # Run all tests
 - `swift build` fails in Claude Code's sandbox due to temp dir restrictions — must run with sandbox disabled.
 - Only `HUDController` holds prefix key state. A prefix key pressed as a Carbon hotkey opens the HUD via `showHUDInPrefixMode()`, handing off to the HUD's event tap for the child key. The Huffman property (no key code is both a direct binding and a prefix key) prevents ambiguity.
 - Carbon hotkeys and the HUD's CGEvent tap can both fire for the same keypress. `HotkeyManager` skips cell handling when `hudController.isHUDVisible` to avoid double-moves.
+- `ScreenInfo` frames and window positions use AX/Quartz coordinates (top-left origin); AppKit windows use bottom-left. Convert with `CGRect.flippedVertically` only at the AppKit boundary. macOS moves some misplaced panels back on screen, so a mix-up may only show with a visible Dock or stacked monitors.
 - JetBrains IDEs enable `AXEnhancedUserInterface` which causes AX position/size sets to revert. `RealDisplaySystem.setFrame` temporarily disables it (matching Rectangle, Loop, and Yabai).
 - `HUDController.commitWeightsIfNeeded()` fires `onLayoutEdited` → `configStore.updateLayout` → Combine `$config.sink` → `hudController.update()` → `dismissHUD()`, which nils `editedLayout`. Any code that reads `editedLayout` after committing weights must capture it into a local variable first.
 
