@@ -187,6 +187,8 @@ class DemoController {
             hotkeysExpanded: true
         )
         let hostingView = NSHostingView(rootView: settingsView)
+        // Always light, whatever this Mac is set to, to match the background added below
+        hostingView.appearance = NSAppearance(named: .aqua)
 
         // Size the view to its intrinsic content size
         let fittingSize = hostingView.fittingSize
@@ -195,7 +197,7 @@ class DemoController {
         // Force layout
         hostingView.layoutSubtreeIfNeeded()
 
-        if let image = renderViewToBitmap(hostingView) {
+        if let image = renderViewToBitmap(hostingView).flatMap(addingWindowBackground) {
             savePNG(image: image, to: "\(outputDir)/settings.png")
             // Also save as a frame for snapshot testing
             let framesDir = "\(outputDir)/frames"
@@ -212,6 +214,22 @@ class DemoController {
         guard let bitmapRep = view.bitmapImageRepForCachingDisplay(in: bounds) else { return nil }
         view.cacheDisplay(in: bounds, to: bitmapRep)
         return bitmapRep.cgImage
+    }
+
+    /// The popover normally supplies the background, so without it the picture is transparent and hard to read.
+    private func addingWindowBackground(to image: CGImage) -> CGImage? {
+        guard let context = CGContext(
+            data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: image.colorSpace ?? CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        ) else { return nil }
+        let bounds = CGRect(x: 0, y: 0, width: image.width, height: image.height)
+        NSAppearance(named: .aqua)?.performAsCurrentDrawingAppearance {
+            context.setFillColor(NSColor.windowBackgroundColor.cgColor)
+        }
+        context.fill(bounds)
+        context.draw(image, in: bounds)
+        return context.makeImage()
     }
 
     // MARK: - APNG Composition
