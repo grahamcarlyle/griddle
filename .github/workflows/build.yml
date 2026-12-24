@@ -16,14 +16,19 @@ on:
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
+# Each job gets only the access it needs. Code from the repo and its tools is built and tested
+# without any, and only the last two jobs, which build nothing, can publish.
+permissions: {}
+
 jobs:
   build:
     runs-on: macos-26
     permissions:
-      contents: write
-      id-token: write
+      contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       # Swift and the SDK come from mise.toml, so CI and local builds match.
       - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
@@ -48,6 +53,31 @@ jobs:
           GRIDDLE_VERSION: ${{ github.run_number }}
           GRIDDLE_SKIP_CODESIGN: "1"
 
+      # Artifacts don't keep file permissions, so pack the app to keep it executable.
+      - name: Pack unsigned app
+        run: tar -cf unsigned.tar .build/Griddle.app install.sh
+
+      - name: Upload unsigned app
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: unsigned
+          path: unsigned.tar
+          retention-days: 1
+
+  sign:
+    needs: build
+    runs-on: macos-26
+    permissions:
+      id-token: write  # Proves to Fulcio that this workflow is asking for the certificate
+    steps:
+      - name: Download unsigned app
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: unsigned
+
+      - name: Unpack
+        run: tar -xf unsigned.tar
+
       - name: Sign with fulcio-codesign
         run: |
           set -euo pipefail
@@ -71,72 +101,92 @@ jobs:
       - name: Zip app bundle
         run: zip -r Griddle.zip .build/Griddle.app install.sh
 
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
+      - name: Upload signed app
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: Griddle
           path: Griddle.zip
 
-      # Every push is checked, but only changes to the app itself are published.
+  # Every push is checked, but only changes to the app itself are published.
+  publish:
+    needs: sign
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    outputs:
+      published: ${{ steps.release.outputs.publish }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BUILD: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
       - name: Decide whether to publish
         id: release
-        if: github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           publish=true
+          last=$(gh release view --json tagName --jq .tagName)
+          echo "Last release: $last"
           if [ "$GITHUB_EVENT_NAME" = push ]; then
-            last=$(gh release view --json tagName --jq .tagName)
             git fetch --depth=1 origin "refs/tags/${last}:refs/tags/${last}"
-            echo "Last release: $last"
-            publish=$(.github/scripts/app-changed.sh "${last}")
+            publish=$(.github/scripts/app-changed.sh "$last")
           fi
+          echo "last=$last" >> "$GITHUB_OUTPUT"
           echo "publish=$publish" | tee -a "$GITHUB_OUTPUT"
 
-      - name: Publish latest release
+      - name: Download signed app
         if: steps.release.outputs.publish == 'true'
-        uses: softprops/action-gh-release@v2
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          tag_name: latest
-          name: Latest Build
-          prerelease: true
-          files: Griddle.zip
-          generate_release_notes: true
-          body: |
-            Build ${{ github.run_number }} from commit ${{ github.sha }}.
+          name: Griddle
 
-            **Install:** Download `Griddle.zip`, unzip, and run `./install.sh` — this copies `Griddle.app` to `/Applications` and removes the quarantine flag.
-            You can also pass a custom path: `./install.sh path/to/Griddle.app`
-
-            After granting Accessibility permission, the app will appear as "Griddle (build ${{ github.run_number }})" in System Settings. You can remove old build entries from the Accessibility list.
-
+      # Fails if this version is already out, rather than replacing what people have installed.
       - name: Publish versioned release
-        id: versioned_release
         if: steps.release.outputs.publish == 'true'
-        uses: softprops/action-gh-release@v2
+        env:
+          LAST: ${{ steps.release.outputs.last }}
+        run: |
+          set -euo pipefail
+          cat > notes.md <<EOF
+          Build $BUILD from commit $GITHUB_SHA.
+
+          **Install via Homebrew (recommended):**
+          \`\`\`
+          brew tap grahamcarlyle/tap
+          brew install --cask griddle
+          \`\`\`
+          Update later with \`brew upgrade --cask griddle\`.
+
+          **Install manually:** Download \`Griddle.zip\`, unzip, and run \`./install.sh\` — this copies \`Griddle.app\` to \`/Applications\` and removes the quarantine flag.
+          You can also pass a custom path: \`./install.sh path/to/Griddle.app\`
+
+          After granting Accessibility permission, the app will appear as "Griddle (build $BUILD)" in System Settings. You can remove old build entries from the Accessibility list.
+          EOF
+          gh release create "v$BUILD" Griddle.zip --target "$GITHUB_SHA" --title "Build $BUILD" \
+            --notes-file notes.md --generate-notes --notes-start-tag "$LAST" --latest
+
+      - name: Update rolling latest build
+        if: steps.release.outputs.publish == 'true'
+        run: |
+          set -euo pipefail
+          gh release upload latest Griddle.zip --clobber
+          gh release edit latest --prerelease --title "Latest Build" --notes-file notes.md
+
+  update-homebrew:
+    needs: publish
+    if: needs.publish.outputs.published == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download signed app
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          tag_name: v${{ github.run_number }}
-          name: Build ${{ github.run_number }}
-          files: Griddle.zip
-          generate_release_notes: true
-          body: |
-            Build ${{ github.run_number }} from commit ${{ github.sha }}.
-
-            **Install via Homebrew (recommended):**
-            ```
-            brew tap grahamcarlyle/tap
-            brew install --cask griddle
-            ```
-            Update later with `brew upgrade --cask griddle`.
-
-            **Install manually:** Download `Griddle.zip`, unzip, and run `./install.sh` — this copies `Griddle.app` to `/Applications` and removes the quarantine flag.
-            You can also pass a custom path: `./install.sh path/to/Griddle.app`
-
-            After granting Accessibility permission, the app will appear as "Griddle (build ${{ github.run_number }})" in System Settings. You can remove old build entries from the Accessibility list.
+          name: Griddle
 
       - name: Bump cask in homebrew-tap
-        if: steps.release.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ secrets.TAP_REPO_PAT }}
           VERSION: ${{ github.run_number }}
