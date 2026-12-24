@@ -38,7 +38,11 @@ public class HotkeyManager {
     private static func buildKeyMaps(for config: GriddleConfig) -> [String: KeyMap] {
         var maps: [String: KeyMap] = [:]
         for layout in config.layoutsInUse() where maps[layout.id] == nil {
-            maps[layout.id] = KeyMap.build(for: config.keyStyle, columns: layout.columns, rows: layout.rows)
+            // A layout that follows window edges can be any size up to the biggest, so register keys for that.
+            maps[layout.id] = KeyMap.build(
+                for: config.keyStyle,
+                columns: layout.isDynamic ? WindowEdgeGrid.maxColumns : layout.columns,
+                rows: layout.isDynamic ? WindowEdgeGrid.maxRows : layout.rows)
         }
         return maps
     }
@@ -140,8 +144,13 @@ public class HotkeyManager {
         let focusedScreen = displaySystem.screenForFocusedWindow()
         // Same screen fallback as HUDController.showHUD, so both use the same layout.
         let screen = focusedScreen ?? displaySystem.mainScreen
-        guard let layout = config.layoutForScreen(key: screen?.id ?? ""),
-              let binding = keyMaps[layout.id]?.bindings[keyCode] else { return }
+        guard var layout = config.layoutForScreen(key: screen?.id ?? "") else { return }
+        var keyMap = keyMaps[layout.id]
+        if layout.isDynamic, let screen {
+            layout = layout.resolved(on: screen, using: displaySystem)
+            keyMap = KeyMap.build(for: config.keyStyle, columns: layout.columns, rows: layout.rows)
+        }
+        guard let binding = keyMap?.bindings[keyCode] else { return }
 
         switch binding {
         case .direct(let cellIndex):

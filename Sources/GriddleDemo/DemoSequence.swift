@@ -8,6 +8,8 @@ enum ArrowDirection {
 enum DemoAction {
     /// Reset windows to their initial scattered positions; dismisses HUD if visible.
     case resetWindows
+    /// Put two windows side by side, leaving a gap, with the focused window on top.
+    case arrangeWindows
     /// Show the HUD with the given layout and theme (drives controller via modifier tap).
     case showHUD(layout: String, theme: HUDTheme)
     /// Press the cell key for (col, row) — anchors at choosingAnchor, confirms+tiles at expanding.
@@ -37,6 +39,7 @@ struct DemoSequence {
         windowTiling,
         multiCellSpan,
         arrowNavigation,
+        windowEdges,
         weightEditing,
         themes,
     ]
@@ -157,6 +160,34 @@ struct DemoSequence {
                 description: "Enter — window tiles to selection",
                 hold: 2.0,
                 actions: [.pressEnter]
+            ),
+        ]
+    )
+
+    // MARK: - Window edges
+
+    static let windowEdges = DemoSequence(
+        name: "window-edges",
+        steps: [
+            DemoStep(
+                description: "Two windows leave a gap, with the focused window in the way",
+                hold: 1.5,
+                actions: [.arrangeWindows]
+            ),
+            DemoStep(
+                description: "HUD lines up with the other windows — the gaps stand out",
+                hold: 2.0,
+                actions: [.showHUD(layout: "window-edges", theme: .system)]
+            ),
+            DemoStep(
+                description: "First key — top of the gap selected",
+                hold: 1.0,
+                actions: [.cellKey(col: 2, row: 0)]
+            ),
+            DemoStep(
+                description: "Second key — window fills the gap",
+                hold: 2.0,
+                actions: [.cellKey(col: 2, row: 1)]
             ),
         ]
     )

@@ -57,6 +57,9 @@ public class HUDOverlayView: NSView {
     /// Cells not in this set are dimmed. Each entry maps cellIndex → child key label.
     public var prefixReachableCells: [Int: String]? { didSet { needsDisplay = true } }
 
+    /// Cells that other windows already fill, drawn fainter than the gaps.
+    public var occupiedCells: Set<Int> = [] { didSet { needsDisplay = true } }
+
     /// When true, shows weight percentages as a status strip.
     public var showWeightStatus: Bool = false {
         didSet {
@@ -142,12 +145,16 @@ public class HUDOverlayView: NSView {
                 isDimmed = false
             }
 
+            let isOccupied = occupiedCells.contains(index)
+
             // Fill
             let fillAlpha: CGFloat
             if isDimmed {
                 fillAlpha = 0.05
             } else if isHighlighted {
                 fillAlpha = 0.45
+            } else if isOccupied {
+                fillAlpha = 0.05
             } else {
                 fillAlpha = 0.2
             }
@@ -155,7 +162,7 @@ public class HUDOverlayView: NSView {
             path.fill()
 
             // Border
-            let borderAlpha: CGFloat = isDimmed ? 0.2 : (isHighlighted ? 1.0 : 0.8)
+            let borderAlpha: CGFloat = isDimmed ? 0.2 : (isHighlighted ? 1.0 : (isOccupied ? 0.45 : 0.8))
             colors.cellColor.withAlphaComponent(borderAlpha).setStroke()
             path.lineWidth = isHighlighted ? 3 : 2
             path.stroke()
@@ -171,7 +178,7 @@ public class HUDOverlayView: NSView {
             }
 
             let fontSize: CGFloat = label.count > 2 ? 32 : 48
-            let labelAlpha: CGFloat = isDimmed ? 0.15 : (isHighlighted ? 1.0 : 0.9)
+            let labelAlpha: CGFloat = isDimmed ? 0.15 : (isHighlighted ? 1.0 : (isOccupied ? 0.6 : 0.9))
             let attrs: [NSAttributedString.Key: Any] = [
                 .font: NSFont.systemFont(ofSize: fontSize, weight: .bold),
                 .foregroundColor: NSColor.white.withAlphaComponent(labelAlpha)

@@ -24,12 +24,7 @@ public class RealDisplaySystem: DisplaySystem {
     // MARK: - Focused window
 
     public func screenForFocusedWindow() -> ScreenInfo? {
-        guard let window = focusedWindow() else { return nil }
-        var posValue: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(window, kAXPositionAttribute as CFString, &posValue) == .success,
-              let posVal = posValue else { return nil }
-        var pos = CGPoint.zero
-        AXValueGetValue(posVal as! AXValue, .cgPoint, &pos)
+        guard let window = focusedWindow(), let pos = position(of: window) else { return nil }
         let screens = self.screens
         return screens.containing(pos) ?? mainScreen ?? screens.first
     }
@@ -42,6 +37,54 @@ public class RealDisplaySystem: DisplaySystem {
             return false
         }
         return isFullScreen
+    }
+
+    public func windowArrangement() -> WindowArrangement {
+        // Positions and owners are available without Screen Recording permission; only titles need it.
+        let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
+        guard let list = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]] else {
+            return WindowArrangement()
+        }
+        var windows = Self.appWindows(in: list, excluding: ProcessInfo.processInfo.processIdentifier)
+
+        var focusedFrame: CGRect?
+        if let focused = focusedWindow() {
+            var pid: pid_t = 0
+            AXUIElementGetPid(focused, &pid)
+            if let index = Self.indexOfFocusedWindow(in: windows, pid: pid, position: position(of: focused)) {
+                focusedFrame = windows.remove(at: index).frame
+            }
+        }
+        return WindowArrangement(focused: focusedFrame, others: windows.map(\.frame))
+    }
+
+    struct AppWindow: Equatable {
+        var pid: pid_t
+        var frame: CGRect
+    }
+
+    /// Picks ordinary, visible app windows out of a window server list, keeping its front-to-back order.
+    static func appWindows(in list: [[String: Any]], excluding ownPID: pid_t) -> [AppWindow] {
+        list.compactMap { info in
+            guard info[kCGWindowLayer as String] as? Int == 0, // Leaves out the menu bar, Dock and floating panels
+                  (info[kCGWindowAlpha as String] as? Double ?? 1) > 0,
+                  let pid = info[kCGWindowOwnerPID as String] as? pid_t, pid != ownPID,
+                  let bounds = info[kCGWindowBounds as String] as? NSDictionary,
+                  let frame = CGRect(dictionaryRepresentation: bounds),
+                  frame.width >= 100, frame.height >= 100 // Leaves out helper windows
+            else { return nil }
+            return AppWindow(pid: pid, frame: frame)
+        }
+    }
+
+    /// Finds the focused window by position, as Accessibility doesn't give its window server ID.
+    static func indexOfFocusedWindow(in windows: [AppWindow], pid: pid_t, position: CGPoint?) -> Int? {
+        let atPosition = position.flatMap { position in
+            windows.firstIndex {
+                $0.pid == pid && abs($0.frame.minX - position.x) <= 2 && abs($0.frame.minY - position.y) <= 2
+            }
+        }
+        return atPosition ?? windows.firstIndex { $0.pid == pid }
     }
 
     // MARK: - Window movement
@@ -62,6 +105,15 @@ public class RealDisplaySystem: DisplaySystem {
             return nil
         }
         return (focusedWindow as! AXUIElement)
+    }
+
+    private func position(of window: AXUIElement) -> CGPoint? {
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(window, kAXPositionAttribute as CFString, &value) == .success,
+              let value else { return nil }
+        var position = CGPoint.zero
+        AXValueGetValue(value as! AXValue, .cgPoint, &position)
+        return position
     }
 
     private func applicationElement(for window: AXUIElement) -> AXUIElement? {

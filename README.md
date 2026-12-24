@@ -56,6 +56,8 @@ These examples use the default modifiers, Control+Option, and the 2×2 layout.
 
 Bigger grids use more of the keyboard: Q to Y, A to H and Z to N. With four rows, or more than nine cells if you use number keys, some cells need two key presses, which the overlay shows.
 
+**Fit around other windows:** switch to the **Window Edges** layout. Its grid lines up with the windows you can see, so you can drop a window into the gap between them.
+
 ## Settings
 
 Click the menu-bar icon to:

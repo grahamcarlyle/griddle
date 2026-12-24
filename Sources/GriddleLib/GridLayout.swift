@@ -17,6 +17,12 @@ public struct GridCell: Codable, Equatable {
 
 /// A grid layout with a fixed number of columns and rows.
 public struct GridLayout: Codable, Identifiable {
+    /// How a layout's grid is decided. Layouts without a kind keep the grid they're saved with.
+    public enum Kind: String, Codable {
+        /// The grid follows the edges of the other windows, worked out each time it's used.
+        case windowEdges
+    }
+
     public var id: String
     public var name: String
     public var columns: Int
@@ -24,6 +30,7 @@ public struct GridLayout: Codable, Identifiable {
     public var cells: [GridCell]
     public var columnWeights: [Double]?
     public var rowWeights: [Double]?
+    public var kind: Kind?
 
     public init(id: String, name: String, columns: Int, rows: Int, cells: [GridCell],
                 columnWeights: [Double]? = nil, rowWeights: [Double]? = nil) {
@@ -47,6 +54,23 @@ public struct GridLayout: Codable, Identifiable {
         return GridLayout(id: id, name: name, columns: columns, rows: rows, cells: cells)
     }
 
+    /// The layout that follows window edges. Its saved grid is only used by versions of Griddle
+    /// from before this kind of layout existed.
+    public static var windowEdges: GridLayout {
+        var layout = uniform(id: "window-edges", name: "Window Edges", columns: 2, rows: 2)
+        layout.kind = .windowEdges
+        return layout
+    }
+
+    /// Whether the grid depends on the windows on screen. Use `resolved` to get the actual grid.
+    public var isDynamic: Bool { kind == .windowEdges }
+
+    /// The layout to show or tile with right now: itself, unless it depends on the windows on `screen`.
+    public func resolved(on screen: ScreenInfo, using displaySystem: DisplaySystem) -> GridLayout {
+        guard isDynamic else { return self }
+        return WindowEdgeGrid.layout(from: self, windows: displaySystem.windowArrangement(), area: screen.visibleFrame)
+    }
+
     /// Whether this layout has non-uniform weights.
     public var hasCustomWeights: Bool {
         if let cw = columnWeights, !cw.allSatisfy({ $0 == cw[0] }) { return true }
@@ -56,7 +80,7 @@ public struct GridLayout: Codable, Identifiable {
 
     /// Name with a `*` suffix when weights are non-uniform.
     public var displayName: String {
-        hasCustomWeights ? "\(name)*" : name
+        hasCustomWeights && !isDynamic ? "\(name)*" : name
     }
 
     /// Returns column weights normalized to sum to 1.0. Falls back to uniform if nil.
@@ -162,6 +186,8 @@ public struct GriddleConfig: Codable {
     /// Per-screen layout pool overrides. Key is screen identifier, value is array of layout IDs.
     /// When set for a screen, only these layouts are available for it. When absent, all layouts are available.
     public var screenLayoutPools: [String: [String]]
+    /// Whether the Window Edges layout has been added, so that it doesn't come back once removed.
+    var hasAddedWindowEdges = false
 
     public struct ModifierConfig: Codable {
         /// Key modifiers used for grid bindings: "ctrl", "alt", "cmd"
@@ -209,6 +235,14 @@ public struct GriddleConfig: Codable {
         resizeMode = try container.decodeIfPresent(ResizeMode.self, forKey: .resizeMode) ?? .classic
         screenLayouts = try container.decodeIfPresent([String: String].self, forKey: .screenLayouts) ?? [:]
         screenLayoutPools = try container.decodeIfPresent([String: [String]].self, forKey: .screenLayoutPools) ?? [:]
+        hasAddedWindowEdges = try container.decodeIfPresent(Bool.self, forKey: .hasAddedWindowEdges) ?? false
+    }
+
+    /// Adds the Window Edges layout to a config from before it existed.
+    mutating func addWindowEdgesIfNew() {
+        guard !hasAddedWindowEdges else { return }
+        hasAddedWindowEdges = true
+        if !layouts.contains(where: \.isDynamic) { layouts.append(.windowEdges) }
     }
 
     /// Returns the layouts available for a given screen.
@@ -236,7 +270,7 @@ public struct GriddleConfig: Codable {
     }
 
     public static var `default`: GriddleConfig {
-        GriddleConfig(
+        var config = GriddleConfig(
             activeLayoutID: "2x2",
             layouts: [
                 .uniform(id: "2x2", name: "2×2", columns: 2, rows: 2),
@@ -245,6 +279,8 @@ public struct GriddleConfig: Codable {
             ],
             modifier: .default
         )
+        config.addWindowEdgesIfNew()
+        return config
     }
 }
 

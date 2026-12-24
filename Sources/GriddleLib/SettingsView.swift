@@ -68,11 +68,18 @@ public struct SettingsView: View {
     @ViewBuilder
     private var layoutRows: some View {
         if let layout = configStore.activeLayout {
-            GridPreviewView(
-                layout: layout,
-                keyLabels: KeyMap.build(for: configStore.config.keyStyle, columns: layout.columns, rows: layout.rows).labels
-            )
-            .frame(height: 100)
+            if layout.isDynamic {
+                Text("The grid lines up with the edges of your other windows each time you open it.")
+                    .foregroundColor(.secondary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity, minHeight: 100)
+            } else {
+                GridPreviewView(
+                    layout: layout,
+                    keyLabels: KeyMap.build(for: configStore.config.keyStyle, columns: layout.columns, rows: layout.rows).labels
+                )
+                .frame(height: 100)
+            }
         }
 
         SettingsRow("Default layout") {
@@ -91,7 +98,7 @@ public struct SettingsView: View {
 
         screenLayoutRows
 
-        if let layout = configStore.activeLayout {
+        if let layout = configStore.activeLayout, !layout.isDynamic {
             Divider()
             DisclosureSection(isExpanded: $proportionsExpanded) {
                 proportions(of: layout)
@@ -189,6 +196,15 @@ public struct SettingsView: View {
             }
             .frame(maxHeight: 130)
 
+            if !configStore.config.layouts.contains(where: \.isDynamic) {
+                Button("Add Window Edges") {
+                    configStore.addLayout(.windowEdges)
+                    hotkeyManager.update(config: configStore.config)
+                }
+                .help("Add a layout that lines up with your other windows")
+                .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+
             HStack(spacing: 12) {
                 Stepper("\(newCols) \(newCols == 1 ? "column" : "columns")", value: $newCols, in: 1...6)
                 Stepper("\(newRows) \(newRows == 1 ? "row" : "rows")", value: $newRows, in: 1...4)
@@ -228,7 +244,7 @@ public struct SettingsView: View {
                         Text(layout.displayName)
 
                         let dims = "\(layout.columns)×\(layout.rows)"
-                        if layout.name != dims && !layout.name.hasPrefix(dims) {
+                        if !layout.isDynamic && layout.name != dims && !layout.name.hasPrefix(dims) {
                             Text(dims)
                                 .foregroundColor(.secondary)
                         }
@@ -272,7 +288,7 @@ public struct SettingsView: View {
 
     private func addLayout() {
         let id = "\(newCols)x\(newRows)_\(Int(Date().timeIntervalSince1970))"
-        let existingCount = configStore.config.layouts.filter { $0.columns == newCols && $0.rows == newRows }.count
+        let existingCount = configStore.config.layouts.filter { !$0.isDynamic && $0.columns == newCols && $0.rows == newRows }.count
         let name = existingCount > 0 ? "\(newCols)×\(newRows) (\(existingCount + 1))" : "\(newCols)×\(newRows)"
         let layout = GridLayout.uniform(id: id, name: name, columns: newCols, rows: newRows)
         configStore.addLayout(layout)
@@ -418,10 +434,12 @@ public struct SettingsView: View {
     // MARK: - Duplicate Detection
 
     private func isDuplicate(_ layout: GridLayout) -> Bool {
+        guard !layout.isDynamic else { return false }
         let colWeights = layout.normalizedColumnWeights()
         let rowWeights = layout.normalizedRowWeights()
         return configStore.config.layouts.contains { other in
             other.id != layout.id
+                && !other.isDynamic
                 && other.columns == layout.columns
                 && other.rows == layout.rows
                 && other.normalizedColumnWeights().elementsEqual(colWeights, by: { abs($0 - $1) < 0.001 })

@@ -163,12 +163,17 @@ public class HUDController: InputHandler {
         }
 
         guard let screen = displaySystem.screenForFocusedWindow() ?? displaySystem.mainScreen else { return }
-        guard let layout = config.layoutForScreen(key: screen.id) else { return }
+        guard let layout = config.layoutForScreen(key: screen.id)?
+            .resolved(on: screen, using: displaySystem) else { return }
 
         let keyMap = KeyMap.build(for: config.keyStyle, columns: layout.columns, rows: layout.rows)
 
         presenter.showOverlay(on: screen, layout: layout, keyLabels: keyMap.labels, theme: config.hudTheme)
         presenter.showLayoutNameBanner(layout.displayName)
+        if layout.isDynamic {
+            presenter.updateOccupiedCells(WindowEdgeGrid.occupiedCells(
+                in: layout, windows: displaySystem.windowArrangement(), on: screen))
+        }
 
         self.isHUDVisible = true
         self.activeKeyMap = keyMap
@@ -388,7 +393,8 @@ public class HUDController: InputHandler {
     }
 
     private func commitWeightsIfNeeded() {
-        guard weightsDirty, let layout = editedLayout else { return }
+        // Window edges decide a dynamic layout's proportions, so changes only apply to this move.
+        guard weightsDirty, let layout = editedLayout, !layout.isDynamic else { return }
         onLayoutEdited?(layout)
     }
 

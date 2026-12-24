@@ -9,6 +9,7 @@ public class NullHUDPresenter: HUDPresenter {
     public func updateResizePreview(_ preview: ResizePreview?) {}
     public func updateLayout(_ layout: GridLayout) {}
     public func showWeightStatus() {}
+    public func updateOccupiedCells(_ cells: Set<Int>) {}
     public func enterPrefixMode(reachableCells: [Int: String]) {}
     public func exitPrefixMode() {}
     public func showLayoutNameBanner(_ name: String) {}

@@ -55,12 +55,13 @@ struct ConfigCodableTests {
     @Test("default config has expected built-in layouts")
     func defaultLayouts() {
         let config = GriddleConfig.default
-        #expect(config.layouts.count == 3)
+        #expect(config.layouts.count == 4)
 
         let ids = config.layouts.map(\.id)
         #expect(ids.contains("2x2"))
         #expect(ids.contains("3x2"))
         #expect(ids.contains("3x3"))
+        #expect(ids.contains("window-edges"))
 
         let layout2x2 = config.layouts.first(where: { $0.id == "2x2" })!
         #expect(layout2x2.cells.count == 4)

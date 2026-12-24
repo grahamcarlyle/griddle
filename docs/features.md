@@ -20,6 +20,12 @@ Use arrow keys to move a cursor through the grid without memorising key bindings
 
 ![Arrow key navigation](../screenshots/arrow-navigation.png)
 
+## Window Edges
+
+The Window Edges layout lines its grid up with the edges of your other windows each time you open the overlay. The gaps stand out, and cells that are already filled are fainter. If no other windows are in view, it uses the edges of the focused window.
+
+![Window Edges](../screenshots/window-edges.png)
+
 ## Custom Proportions
 
 With the overlay open, press Shift+arrow keys to resize the selected columns or rows. Press Shift+0 to make them equal again. The new proportions are saved when you place the window.

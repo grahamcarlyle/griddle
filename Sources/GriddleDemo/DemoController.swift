@@ -26,6 +26,16 @@ class DemoController {
                   frame: CGRect(x: 500, y: 120, width: 500, height: 450)),
     ]
 
+    /// Leaves the right of the screen free, and a space below Notes.
+    private let arrangedWindows: [SimWindow] = [
+        SimWindow(title: "Terminal — zsh", appName: "Terminal",
+                  frame: CGRect(x: 0, y: 25, width: 760, height: 1055)),
+        SimWindow(title: "Notes", appName: "Notes",
+                  frame: CGRect(x: 760, y: 25, width: 560, height: 640)),
+        SimWindow(title: "Welcome to Safari", appName: "Safari",
+                  frame: CGRect(x: 640, y: 220, width: 700, height: 500), isFocused: true),
+    ]
+
     // Carbon key codes
     private let kEscape: UInt16 = 53
     private let kReturn: UInt16 = 36
@@ -116,6 +126,11 @@ class DemoController {
             displaySystem.windows = initialWindows
             desktopView?.needsDisplay = true
 
+        case .arrangeWindows:
+            dismissControllerHUD()
+            displaySystem.windows = arrangedWindows
+            desktopView?.needsDisplay = true
+
         case .showHUD(let layoutID, let theme):
             dismissControllerHUD()
             config.activeLayoutID = layoutID
@@ -151,7 +166,9 @@ class DemoController {
     }
 
     private func activeLayout() -> GridLayout? {
-        config.layouts.first(where: { $0.id == config.activeLayoutID })
+        guard let screen = displaySystem.mainScreen else { return nil }
+        return config.layouts.first(where: { $0.id == config.activeLayoutID })?
+            .resolved(on: screen, using: displaySystem)
     }
 
     private func arrowKeyCode(_ direction: ArrowDirection) -> UInt16 {

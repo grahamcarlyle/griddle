@@ -39,6 +39,7 @@ public class ConfigStore: ObservableObject {
                 saveURL = nil
             }
         }
+        loaded.addWindowEdgesIfNew()
         loaded.layouts = Self.sorted(loaded.layouts)
         self.saveURL = saveURL
         self.config = loaded

@@ -62,6 +62,10 @@ public class PanelHUDPresenter: HUDPresenter {
         overlayView?.needsDisplay = true
     }
 
+    public func updateOccupiedCells(_ cells: Set<Int>) {
+        overlayView?.occupiedCells = cells
+    }
+
     public func enterPrefixMode(reachableCells: [Int: String]) {
         overlayView?.prefixReachableCells = reachableCells
     }

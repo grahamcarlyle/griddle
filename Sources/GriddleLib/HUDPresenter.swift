@@ -9,6 +9,8 @@ public protocol HUDPresenter {
     func updateResizePreview(_ preview: ResizePreview?)
     func updateLayout(_ layout: GridLayout)
     func showWeightStatus()
+    /// Marks cells that other windows already fill, so that the gaps stand out.
+    func updateOccupiedCells(_ cells: Set<Int>)
     func enterPrefixMode(reachableCells: [Int: String])
     func exitPrefixMode()
     func showLayoutNameBanner(_ name: String)
