@@ -57,6 +57,9 @@ public class HUDOverlayView: NSView {
     /// Cells not in this set are dimmed. Each entry maps cellIndex → child key label.
     public var prefixReachableCells: [Int: String]? { didSet { needsDisplay = true } }
 
+    /// The window that will move, relative to the overlay's top left. It gets an outline.
+    public var focusedWindowFrame: CGRect? { didSet { needsDisplay = true } }
+
     /// Cells that other windows already fill, drawn fainter than the gaps.
     public var occupiedCells: Set<Int> = [] { didSet { needsDisplay = true } }
 
@@ -191,6 +194,18 @@ public class HUDOverlayView: NSView {
             label.draw(at: labelPoint, withAttributes: attrs)
         }
 
+        if let outline = focusedWindowOutline() {
+            let path = NSBezierPath(roundedRect: outline, xRadius: 12, yRadius: 12)
+            // A dark edge keeps the line visible over light windows
+            NSColor.black.withAlphaComponent(0.4).setStroke()
+            path.lineWidth = Self.outlineWidth + 4
+            path.stroke()
+            // High Contrast already draws its cells in white
+            (theme == .highContrast ? NSColor.systemYellow : NSColor.white).setStroke()
+            path.lineWidth = Self.outlineWidth
+            path.stroke()
+        }
+
         if let preview = resizePreview, !preview.isEmpty {
             colors.cellColor.withAlphaComponent(1.0).setStroke()
             let line = NSBezierPath()
@@ -248,6 +263,18 @@ public class HUDOverlayView: NSView {
                 withAttributes: statusAttrs
             )
         }
+    }
+
+    private static let outlineWidth: CGFloat = 5
+
+    /// Where to outline the window that will move: just outside it, but kept on screen so that all
+    /// four sides can be seen. In the view's bottom-left coordinates.
+    func focusedWindowOutline() -> CGRect? {
+        guard let frame = focusedWindowFrame else { return nil }
+        let flipped = CGRect(x: frame.minX, y: bounds.height - frame.maxY, width: frame.width, height: frame.height)
+        guard flipped.intersects(bounds) else { return nil }
+        let half = Self.outlineWidth / 2
+        return flipped.insetBy(dx: -half, dy: -half).intersection(bounds.insetBy(dx: half, dy: half))
     }
 
     public func showLayoutNameBanner(_ name: String) {

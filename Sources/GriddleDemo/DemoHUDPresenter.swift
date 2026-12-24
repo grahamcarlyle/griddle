@@ -53,6 +53,10 @@ class DemoHUDPresenter: HUDPresenter {
         overlayView?.needsDisplay = true
     }
 
+    func updateFocusedWindow(_ frame: CGRect?) {
+        overlayView?.focusedWindowFrame = frame
+    }
+
     func updateOccupiedCells(_ cells: Set<Int>) {
         overlayView?.occupiedCells = cells
     }

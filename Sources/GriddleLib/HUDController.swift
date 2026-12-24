@@ -170,6 +170,8 @@ public class HUDController: InputHandler {
 
         presenter.showOverlay(on: screen, layout: layout, keyLabels: keyMap.labels, theme: config.hudTheme)
         presenter.showLayoutNameBanner(layout.displayName)
+        presenter.updateFocusedWindow(displaySystem.focusedWindowFrame()?
+            .offsetBy(dx: -screen.visibleFrame.minX, dy: -screen.visibleFrame.minY))
         if layout.isDynamic {
             presenter.updateOccupiedCells(WindowEdgeGrid.occupiedCells(
                 in: layout, windows: displaySystem.windowArrangement(), on: screen))

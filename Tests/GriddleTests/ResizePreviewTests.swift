@@ -16,6 +16,8 @@ final class RecordingHUDPresenter: HUDPresenter {
     }
     func updateLayout(_ layout: GridLayout) {}
     func showWeightStatus() {}
+    var focusedWindow: CGRect?
+    func updateFocusedWindow(_ frame: CGRect?) { focusedWindow = frame }
     func updateOccupiedCells(_ cells: Set<Int>) {}
     func enterPrefixMode(reachableCells: [Int: String]) {}
     func exitPrefixMode() {}

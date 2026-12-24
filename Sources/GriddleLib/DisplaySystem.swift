@@ -54,6 +54,7 @@ public protocol DisplaySystem: AnyObject {
     // Focused window
     func screenForFocusedWindow() -> ScreenInfo?
     func isFocusedWindowFullScreen() -> Bool
+    func focusedWindowFrame() -> CGRect?
 
     /// Where the focused window and the other windows on screen are.
     func windowArrangement() -> WindowArrangement

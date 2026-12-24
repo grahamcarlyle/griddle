@@ -4,7 +4,7 @@ Visual guide to Griddle's key features. Each animation shows the feature in acti
 
 ## Window Tiling
 
-Tap your modifier keys (default: Control+Option) to show the grid overlay, then press a cell's key twice to move the focused window there. To skip the overlay, hold the modifiers and press the key once.
+Tap your modifier keys (default: Control+Option) to show the grid overlay, then press a cell's key twice to move the focused window there. An outline shows which window will move. To skip the overlay, hold the modifiers and press the key once.
 
 ![Window tiling](../screenshots/window-tiling.png)
 

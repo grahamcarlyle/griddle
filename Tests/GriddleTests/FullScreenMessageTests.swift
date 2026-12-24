@@ -21,6 +21,7 @@ private final class RecordingPresenter: HUDPresenter {
     func updateResizePreview(_ preview: ResizePreview?) {}
     func updateLayout(_ layout: GridLayout) {}
     func showWeightStatus() {}
+    func updateFocusedWindow(_ frame: CGRect?) {}
     func updateOccupiedCells(_ cells: Set<Int>) {}
     func enterPrefixMode(reachableCells: [Int: String]) {}
     func exitPrefixMode() {}

@@ -56,9 +56,11 @@ public class SimulatedDisplaySystem: DisplaySystem {
         windows.first(where: \.isFocused)?.isFullScreen ?? false
     }
 
+    public func focusedWindowFrame() -> CGRect? { focusedWindow?.frame }
+
     /// Later windows are drawn on top.
     public func windowArrangement() -> WindowArrangement {
-        WindowArrangement(focused: focusedWindow?.frame, others: windows.reversed().filter { !$0.isFocused }.map(\.frame))
+        WindowArrangement(focused: focusedWindowFrame(), others: windows.reversed().filter { !$0.isFocused }.map(\.frame))
     }
 
     public func moveFocusedWindow(to frame: CGRect) {

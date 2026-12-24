@@ -39,6 +39,10 @@ public class RealDisplaySystem: DisplaySystem {
         return isFullScreen
     }
 
+    public func focusedWindowFrame() -> CGRect? {
+        focusedWindow().flatMap { frame(of: $0) }
+    }
+
     public func windowArrangement() -> WindowArrangement {
         // Positions and owners are available without Screen Recording permission; only titles need it.
         let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
@@ -54,6 +58,7 @@ public class RealDisplaySystem: DisplaySystem {
             if let index = Self.indexOfFocusedWindow(in: windows, pid: pid, position: position(of: focused)) {
                 focusedFrame = windows.remove(at: index).frame
             }
+            focusedFrame = frame(of: focused) ?? focusedFrame
         }
         return WindowArrangement(focused: focusedFrame, others: windows.map(\.frame))
     }
@@ -114,6 +119,16 @@ public class RealDisplaySystem: DisplaySystem {
         var position = CGPoint.zero
         AXValueGetValue(value as! AXValue, .cgPoint, &position)
         return position
+    }
+
+    private func frame(of window: AXUIElement) -> CGRect? {
+        var value: CFTypeRef?
+        guard let position = position(of: window),
+              AXUIElementCopyAttributeValue(window, kAXSizeAttribute as CFString, &value) == .success,
+              let value else { return nil }
+        var size = CGSize.zero
+        AXValueGetValue(value as! AXValue, .cgSize, &size)
+        return CGRect(origin: position, size: size)
     }
 
     private func applicationElement(for window: AXUIElement) -> AXUIElement? {
