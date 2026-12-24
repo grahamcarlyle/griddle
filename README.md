@@ -20,8 +20,7 @@ Griddle is a lightweight menu-bar utility inspired by [GNOME Tactile](https://ex
 **Install with Homebrew:**
 
 ```sh
-brew tap grahamcarlyle/tap
-brew install --cask griddle
+brew install --cask grahamcarlyle/tap/griddle
 ```
 
 Update later with `brew upgrade --cask griddle`.
@@ -30,7 +29,7 @@ Update later with `brew upgrade --cask griddle`.
 
 Then launch Griddle and grant Accessibility permission when prompted, in **System Settings → Privacy & Security → Accessibility → Griddle**, then relaunch.
 
-Requires macOS 13 (Ventura) or later.
+Requires an Apple Silicon Mac running macOS 13 (Ventura) or later.
 
 See the **[visual feature guide](docs/features.md)** for animated demos of each feature.
 
