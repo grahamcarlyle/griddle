@@ -25,6 +25,7 @@ public struct SettingsView: View {
     @State private var manageLayoutsExpanded: Bool
     @State private var proportionsExpanded: Bool
     @State private var hotkeysExpanded: Bool
+    @State private var expandedScreenIDs: Set<String> = []
 
     public var body: some View {
             VStack(alignment: .leading, spacing: 16) {
@@ -53,7 +54,7 @@ public struct SettingsView: View {
 
                         screenLayoutRows
 
-                        DisclosureGroup("Manage Layouts", isExpanded: $manageLayoutsExpanded) {
+                        DisclosureSection(isExpanded: $manageLayoutsExpanded) {
                             ScrollView {
                                 VStack(alignment: .leading, spacing: 4) {
                                     ForEach(configStore.config.layouts) { layout in
@@ -143,6 +144,8 @@ public struct SettingsView: View {
                             }
                             .buttonStyle(.borderedProminent)
                             .controlSize(.small)
+                        } label: {
+                            Text("Manage Layouts")
                         }
                         .font(.caption)
                     }
@@ -157,7 +160,7 @@ public struct SettingsView: View {
                     .frame(height: 100)
 
                     // MARK: - Proportions
-                    DisclosureGroup("Proportions", isExpanded: $proportionsExpanded) {
+                    DisclosureSection(isExpanded: $proportionsExpanded) {
                         VStack(alignment: .leading, spacing: 6) {
                             Text("Columns")
                                 .font(.caption2)
@@ -221,12 +224,14 @@ public struct SettingsView: View {
                                 .disabled(!layout.hasCustomWeights)
                             }
                         }
+                    } label: {
+                        Text("Proportions")
                     }
                     .font(.caption)
                 }
 
                 // MARK: - Hotkeys Section
-                DisclosureGroup(isExpanded: $hotkeysExpanded) {
+                DisclosureSection(isExpanded: $hotkeysExpanded) {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
                             ForEach(GriddleConfig.ModifierConfig.supportedKeys, id: \.self) { key in
@@ -377,7 +382,12 @@ public struct SettingsView: View {
                 let screenLayouts = configStore.config.layoutsForScreen(key: screen.id)
                 let hasCustomPool = configStore.config.screenLayoutPools[screen.id] != nil
 
-                DisclosureGroup {
+                DisclosureSection(isExpanded: Binding(
+                    get: { expandedScreenIDs.contains(screen.id) },
+                    set: { isOn in
+                        if isOn { expandedScreenIDs.insert(screen.id) } else { expandedScreenIDs.remove(screen.id) }
+                    }
+                )) {
                     let useAll = Binding(
                         get: { !hasCustomPool },
                         set: { isOn in
@@ -423,35 +433,83 @@ public struct SettingsView: View {
                         }
                     }
                 } label: {
-                    HStack {
-                        Text(screen.localizedName)
-                        Spacer()
-                        Picker("", selection: Binding(
-                            get: {
-                                configStore.config.screenLayouts[screen.id] ?? ""
-                            },
-                            set: { id in
-                                if id.isEmpty {
-                                    configStore.removeScreenLayout(screen: screen)
-                                } else {
-                                    configStore.setScreenLayout(screen: screen, layoutID: id)
-                                }
-                                hotkeyManager.update(config: configStore.config)
+                    Text(screen.localizedName)
+                } accessory: {
+                    Picker("", selection: Binding(
+                        get: {
+                            configStore.config.screenLayouts[screen.id] ?? ""
+                        },
+                        set: { id in
+                            if id.isEmpty {
+                                configStore.removeScreenLayout(screen: screen)
+                            } else {
+                                configStore.setScreenLayout(screen: screen, layoutID: id)
                             }
-                        )) {
-                            Text("Default").tag("")
-                            ForEach(screenLayouts) { layout in
-                                Text(layout.displayName).tag(layout.id)
-                            }
+                            hotkeyManager.update(config: configStore.config)
                         }
-                        .pickerStyle(.menu)
-                        .labelsHidden()
-                        .frame(width: 80)
+                    )) {
+                        Text("Default").tag("")
+                        ForEach(screenLayouts) { layout in
+                            Text(layout.displayName).tag(layout.id)
+                        }
                     }
+                    .pickerStyle(.menu)
+                    .labelsHidden()
+                    .frame(width: 80)
                 }
                 .font(.caption)
             }
         }
+    }
+}
+
+// MARK: - Disclosure section
+
+/// Like DisclosureGroup, but the arrow and label are one button. DisclosureGroup only makes the
+/// arrow focusable, so its focus ring cuts into the label.
+struct DisclosureSection<Content: View, LabelView: View, Accessory: View>: View {
+    @Binding var isExpanded: Bool
+    @ViewBuilder var content: () -> Content
+    @ViewBuilder var label: () -> LabelView
+    /// Controls at the end of the header, kept outside the button.
+    @ViewBuilder var accessory: () -> Accessory
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Button {
+                    withAnimation { isExpanded.toggle() }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "chevron.right")
+                            .font(.caption2.bold())
+                            .foregroundColor(.secondary)
+                            .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                            .frame(width: 8)
+                        label()
+                    }
+                    .padding(.horizontal, 3)
+                    .padding(.vertical, 1)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(.leading, -3) // Keep the arrow lined up with the controls around it
+                .accessibilityValue(isExpanded ? "expanded" : "collapsed")
+                Spacer()
+                accessory()
+            }
+            if isExpanded {
+                VStack(spacing: 8) { content() }
+                    .frame(maxWidth: .infinity)
+            }
+        }
+    }
+}
+
+extension DisclosureSection where Accessory == EmptyView {
+    init(isExpanded: Binding<Bool>, @ViewBuilder content: @escaping () -> Content,
+         @ViewBuilder label: @escaping () -> LabelView) {
+        self.init(isExpanded: isExpanded, content: content, label: label, accessory: { EmptyView() })
     }
 }
 

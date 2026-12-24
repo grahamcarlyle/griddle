@@ -2,13 +2,15 @@ import Cocoa
 import SwiftUI
 
 /// Manages the menu-bar status item and the popover/settings UI.
-public class StatusBarController: NSObject {
+public class StatusBarController: NSObject, NSPopoverDelegate {
     private var statusItem: NSStatusItem!
     private var popover: NSPopover!
     private var configStore: ConfigStore
     private var hotkeyManager: HotkeyManager
     private var displaySystem: DisplaySystem
     private var clickMonitor: Any?
+    /// The app that was in front when the popover opened, to return focus to when it closes.
+    private var previousApp: NSRunningApplication?
 
     public init(configStore: ConfigStore, hotkeyManager: HotkeyManager, displaySystem: DisplaySystem) {
         self.configStore = configStore
@@ -31,6 +33,7 @@ public class StatusBarController: NSObject {
     private func setupPopover() {
         popover = NSPopover()
         popover.behavior = .transient
+        popover.delegate = self
         let hostingController = NSHostingController(
             rootView: SettingsView(configStore: configStore, hotkeyManager: hotkeyManager, screens: displaySystem.screens)
         )
@@ -43,8 +46,14 @@ public class StatusBarController: NSObject {
         if popover.isShown {
             closePopover()
         } else if let button = statusItem.button {
+            previousApp = NSWorkspace.shared.frontmostApplication
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+            // Take focus, for keyboard navigation and so that controls show their accent colour.
+            NSApp.activate(ignoringOtherApps: true)
+            popover.contentViewController?.view.window?.makeKey()
             clickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+                // Focus goes to whatever was clicked, so don't return it to the previous app.
+                self?.previousApp = nil
                 self?.closePopover()
             }
         }
@@ -52,9 +61,17 @@ public class StatusBarController: NSObject {
 
     private func closePopover() {
         popover.performClose(nil)
+    }
+
+    /// Called however the popover was closed, including with Escape.
+    public func popoverDidClose(_ notification: Notification) {
         if let monitor = clickMonitor {
             NSEvent.removeMonitor(monitor)
             clickMonitor = nil
         }
+        if NSApp.isActive, let previousApp, previousApp != .current {
+            previousApp.activate(options: [])
+        }
+        previousApp = nil
     }
 }

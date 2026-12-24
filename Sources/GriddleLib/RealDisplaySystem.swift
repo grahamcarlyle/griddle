@@ -54,7 +54,8 @@ public class RealDisplaySystem: DisplaySystem {
     // MARK: - Private helpers
 
     private func focusedWindow() -> AXUIElement? {
-        guard let app = NSWorkspace.shared.frontmostApplication else { return nil }
+        // Griddle is in front while its settings popover is open; that isn't a window to tile.
+        guard let app = NSWorkspace.shared.frontmostApplication, app != .current else { return nil }
         let appElement = AXUIElementCreateApplication(app.processIdentifier)
         var focusedWindow: CFTypeRef?
         guard AXUIElementCopyAttributeValue(appElement, kAXFocusedWindowAttribute as CFString, &focusedWindow) == .success else {
