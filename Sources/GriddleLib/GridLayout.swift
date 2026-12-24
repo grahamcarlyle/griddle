@@ -219,17 +219,10 @@ public struct GriddleConfig: Codable {
         return layouts.first(where: { $0.id == activeLayoutID })
     }
 
-    /// Returns the maximum grid dimensions across all layouts that could be active on any screen.
-    public func maxGridDimensions() -> (columns: Int, rows: Int) {
-        var maxCols = 0
-        var maxRows = 0
-        // Check all layouts referenced by screen mappings + the default
-        let relevantIDs = Set(screenLayouts.values + [activeLayoutID])
-        for layout in layouts where relevantIDs.contains(layout.id) {
-            maxCols = max(maxCols, layout.columns)
-            maxRows = max(maxRows, layout.rows)
-        }
-        return (maxCols, maxRows)
+    /// Returns the layouts that could be active on any screen: the default plus per-screen overrides.
+    public func layoutsInUse() -> [GridLayout] {
+        let ids = Set(screenLayouts.values).union([activeLayoutID])
+        return layouts.filter { ids.contains($0.id) }
     }
 
     public static var `default`: GriddleConfig {

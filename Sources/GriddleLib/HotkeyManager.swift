@@ -10,7 +10,8 @@ public class HotkeyManager {
     private var eventHandlerRef: EventHandlerRef?
     private var hotKeyRefs: [EventHotKeyRef?] = []
     private var hotKeyIDToKeyCode: [UInt32: UInt16] = [:]  // hotKeyID -> keyCode
-    private var keyMap: KeyMap?
+    /// Key maps by layout ID, for every layout that could be active on a screen.
+    private var keyMaps: [String: KeyMap]
     private var nextID: UInt32 = 1
     private var cycleHotKeyRef: EventHotKeyRef?
     private var cycleHotKeyID: UInt32 = 0
@@ -19,22 +20,32 @@ public class HotkeyManager {
     public weak var hudController: HUDController?
     public var onLayoutCycle: ((_ reverse: Bool) -> Void)?
 
-    // Prefix key state
-    private struct PrefixState {
-        let children: [KeyChild]
-    }
-    private var prefixState: PrefixState?
-
     public init(config: GriddleConfig, displaySystem: DisplaySystem, inputSource: InputSource) {
         self.config = config
         self.displaySystem = displaySystem
         self.inputSource = inputSource
+        self.keyMaps = Self.buildKeyMaps(for: config)
     }
 
     public func update(config: GriddleConfig) {
         self.config = config
         unregisterAll()
+        keyMaps = Self.buildKeyMaps(for: config)
         register()
+    }
+
+    /// The same key can mean a different cell in each layout, so each layout needs its own map.
+    private static func buildKeyMaps(for config: GriddleConfig) -> [String: KeyMap] {
+        var maps: [String: KeyMap] = [:]
+        for layout in config.layoutsInUse() where maps[layout.id] == nil {
+            maps[layout.id] = KeyMap.build(for: config.keyStyle, columns: layout.columns, rows: layout.rows)
+        }
+        return maps
+    }
+
+    /// Key codes needing a hotkey: all direct and prefix keys used by any layout in use.
+    var gridHotKeyCodes: [UInt16] {
+        Set(keyMaps.values.flatMap(\.topLevelKeyCodes)).sorted()
     }
 
     public func register() {
@@ -55,13 +66,7 @@ public class HotkeyManager {
 
         let modifiers = carbonModifiers(from: config.modifier.keys)
 
-        // Build KeyMap for the max grid size across all screen layouts.
-        let maxDims = config.maxGridDimensions()
-        let map = KeyMap.build(for: config.keyStyle, columns: maxDims.columns, rows: maxDims.rows)
-        self.keyMap = map
-
-        // Register hotkeys for all top-level key codes (both direct and prefix keys).
-        for keyCode in map.topLevelKeyCodes {
+        for keyCode in gridHotKeyCodes {
             let id = nextID
             nextID += 1
             hotKeyIDToKeyCode[id] = keyCode
@@ -92,8 +97,6 @@ public class HotkeyManager {
         }
         hotKeyRefs.removeAll()
         hotKeyIDToKeyCode.removeAll()
-        keyMap = nil
-        prefixState = nil
         if let ref = cycleHotKeyRef { UnregisterEventHotKey(ref) }
         cycleHotKeyRef = nil
         cycleHotKeyID = 0
@@ -122,54 +125,38 @@ public class HotkeyManager {
             return noErr
         }
 
+        if let keyCode = hotKeyIDToKeyCode[hotKeyID.id] {
+            handleGridKey(keyCode)
+        }
+        return noErr
+    }
+
+    /// Handles a grid hotkey using the key map of the focused window's screen.
+    func handleGridKey(_ keyCode: UInt16) {
         // When the HUD is visible, its CGEvent tap handles all key input
         // (with bounding box selection support). Skip here to avoid double-moves.
-        if hudController?.isHUDVisible == true { return noErr }
+        if hudController?.isHUDVisible == true { return }
 
-        guard let keyCode = hotKeyIDToKeyCode[hotKeyID.id],
-              let map = keyMap else { return noErr }
-
-        // Check if we're resolving a pending prefix
-        if let prefix = prefixState {
-            prefixState = nil
-
-            if let child = prefix.children.first(where: { $0.keyCode == keyCode }) {
-                return moveWindowToCell(index: child.cellIndex)
-            }
-            // Not a valid child — fall through to handle as new top-level key
-        }
-
-        // Top-level key lookup
-        guard let binding = map.bindings[keyCode] else { return noErr }
+        let focusedScreen = displaySystem.screenForFocusedWindow()
+        // Same screen fallback as HUDController.showHUD, so both use the same layout.
+        let screen = focusedScreen ?? displaySystem.mainScreen
+        guard let layout = config.layoutForScreen(key: screen?.id ?? ""),
+              let binding = keyMaps[layout.id]?.bindings[keyCode] else { return }
 
         switch binding {
         case .direct(let cellIndex):
-            return moveWindowToCell(index: cellIndex)
+            guard cellIndex < layout.cells.count else { return }
+            inputSource.cancelModifierTap()
+            if let focusedScreen {
+                let frame = WindowMover.frame(for: layout.cells[cellIndex], in: layout, on: focusedScreen)
+                displaySystem.moveFocusedWindow(to: frame)
+            }
 
         case .prefix(let children):
-            // Enter prefix state and auto-show HUD for visual feedback
-            prefixState = PrefixState(children: children)
+            // Hand over to the HUD, which handles the child key.
             inputSource.cancelModifierTap()
             hudController?.showHUDInPrefixMode(children: children)
-            return noErr
         }
-    }
-
-    private func moveWindowToCell(index cellIndex: Int) -> OSStatus {
-        // Resolve layout for the focused window's screen
-        let screenKey = displaySystem.screenForFocusedWindow()?.id
-        guard let layout = config.layoutForScreen(key: screenKey ?? "") else { return noErr }
-
-        // Ignore if this cell index doesn't exist in the screen's layout
-        guard cellIndex < layout.cells.count else { return noErr }
-        let cell = layout.cells[cellIndex]
-
-        inputSource.cancelModifierTap()
-        if let screen = displaySystem.screenForFocusedWindow() {
-            let frame = WindowMover.frame(for: cell, in: layout, on: screen)
-            displaySystem.moveFocusedWindow(to: frame)
-        }
-        return noErr
     }
 
     // MARK: - Key Code Mapping

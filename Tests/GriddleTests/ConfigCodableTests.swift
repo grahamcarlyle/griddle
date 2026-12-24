@@ -126,23 +126,13 @@ struct ConfigCodableTests {
         #expect(layout?.id == config.activeLayoutID)
     }
 
-    @Test("maxGridDimensions returns largest across all screen layouts")
-    func maxGridDimensions() {
+    @Test("layoutsInUse returns the default and per-screen layouts")
+    func layoutsInUse() {
         var config = GriddleConfig.default  // has 2x2, 3x2, 3x3
         config.activeLayoutID = "2x2"
+        #expect(config.layoutsInUse().map(\.id) == ["2x2"])
         config.screenLayouts = ["External @ 0,0": "3x3"]
-        let dims = config.maxGridDimensions()
-        #expect(dims.columns == 3)
-        #expect(dims.rows == 3)
-    }
-
-    @Test("maxGridDimensions with only default layout")
-    func maxGridDimensionsDefault() {
-        var config = GriddleConfig.default
-        config.activeLayoutID = "2x2"
-        let dims = config.maxGridDimensions()
-        #expect(dims.columns == 2)
-        #expect(dims.rows == 2)
+        #expect(config.layoutsInUse().map(\.id) == ["2x2", "3x3"])
     }
 
     @Test("default hudTheme is system")
