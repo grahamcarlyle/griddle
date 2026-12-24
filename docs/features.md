@@ -4,7 +4,7 @@ Visual guide to Griddle's key features. Each animation shows the feature in acti
 
 ## Window Tiling
 
-Tap your modifier keys (default: Ctrl+Alt) to show the grid overlay, then press a cell key to instantly tile the focused window.
+Tap your modifier keys (default: Control+Option) to show the grid overlay, then press a cell's key twice to move the focused window there. To skip the overlay, hold the modifiers and press the key once.
 
 ![Window tiling](../screenshots/window-tiling.png)
 
@@ -22,7 +22,7 @@ Use arrow keys to move a cursor through the grid without memorising key bindings
 
 ## Custom Proportions
 
-While in the expanding selection, press Shift+arrow keys to adjust column and row weights. The grid resizes in real time so you can dial in exactly the proportions you want. Press Shift+0 to reset to uniform.
+With the overlay open, press Shift+arrow keys to resize the selected columns or rows. Press Shift+0 to make them equal again. The new proportions are saved when you place the window.
 
 ![Weight editing](../screenshots/weight-editing.png)
 
