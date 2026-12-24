@@ -28,322 +28,378 @@ public struct SettingsView: View {
     @State private var expandedScreenIDs: Set<String> = []
 
     public var body: some View {
-            VStack(alignment: .leading, spacing: 16) {
-                Text("Griddle")
-                    .font(.headline)
-                    .padding(.top, 4)
+        VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 6) {
+                sectionTitle("Layout")
+                SettingsCard { layoutRows }
+            }
 
-                // MARK: - Layout Section
-                GroupBox(label: Label("Layout", systemImage: "square.grid.2x2").font(.subheadline.bold())) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        LabeledContent("Default") {
-                            Picker("", selection: Binding(
-                                get: { configStore.config.activeLayoutID },
-                                set: { id in
-                                    configStore.setActiveLayout(id: id)
-                                    hotkeyManager.update(config: configStore.config)
-                                }
-                            )) {
-                                ForEach(configStore.config.layouts) { layout in
-                                    Text(layout.displayName).tag(layout.id)
-                                }
-                            }
-                            .pickerStyle(.menu)
-                            .labelsHidden()
-                        }
+            DisclosureSection(isExpanded: $hotkeysExpanded, spacing: 6) {
+                SettingsCard { hotkeyRows }
+            } label: {
+                sectionTitle("Hotkeys")
+            }
 
-                        screenLayoutRows
+            VStack(alignment: .leading, spacing: 6) {
+                sectionTitle("General")
+                SettingsCard { generalRows }
+            }
 
-                        DisclosureSection(isExpanded: $manageLayoutsExpanded) {
-                            ScrollView {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    ForEach(configStore.config.layouts) { layout in
-                                        HStack(spacing: 6) {
-                                            if layout.id == configStore.config.activeLayoutID {
-                                                Image(systemName: "checkmark")
-                                                    .foregroundColor(.accentColor)
-                                                    .frame(width: 12)
-                                            } else {
-                                                Spacer().frame(width: 12)
-                                            }
-
-                                            if editingLayoutID == layout.id {
-                                                TextField("Name", text: $editingName, onCommit: {
-                                                    let trimmed = editingName.trimmingCharacters(in: .whitespaces)
-                                                    if !trimmed.isEmpty {
-                                                        configStore.renameLayout(id: layout.id, name: trimmed)
-                                                    }
-                                                    editingLayoutID = nil
-                                                })
-                                                .onExitCommand { editingLayoutID = nil }
-                                                .textFieldStyle(.roundedBorder)
-                                                .frame(maxWidth: 100)
-                                            } else {
-                                                Text(layout.displayName)
-
-                                                let dims = "\(layout.columns)×\(layout.rows)"
-                                                if layout.name != dims && !layout.name.hasPrefix(dims) {
-                                                    Text(dims)
-                                                        .foregroundColor(.secondary)
-                                                }
-
-                                                Button {
-                                                    editingName = layout.name
-                                                    editingLayoutID = layout.id
-                                                } label: {
-                                                    Image(systemName: "pencil")
-                                                }
-                                                .buttonStyle(.plain)
-                                                .foregroundColor(.secondary)
-                                            }
-
-                                            if isDuplicate(layout) {
-                                                Text("duplicate")
-                                                    .font(.caption2)
-                                                    .foregroundColor(.orange)
-                                            }
-
-                                            Spacer()
-
-                                            if configStore.config.layouts.count > 1 {
-                                                Button(role: .destructive) {
-                                                    configStore.removeLayout(id: layout.id)
-                                                    hotkeyManager.update(config: configStore.config)
-                                                } label: {
-                                                    Image(systemName: "minus.circle")
-                                                }
-                                                .buttonStyle(.plain)
-                                                .foregroundColor(.red.opacity(0.7))
-                                            }
-                                        }
-                                        .contentShape(Rectangle())
-                                        .onTapGesture {
-                                            configStore.setActiveLayout(id: layout.id)
-                                            hotkeyManager.update(config: configStore.config)
-                                        }
-                                    }
-                                }
-                            }
-                            .frame(maxHeight: 100)
-
-                            Divider()
-
-                            HStack(spacing: 8) {
-                                Stepper("Cols: \(newCols)", value: $newCols, in: 1...6)
-                                Stepper("Rows: \(newRows)", value: $newRows, in: 1...4)
-                            }
-
-                            Button("Add \(newCols)×\(newRows)") {
-                                let id = "\(newCols)x\(newRows)_\(Int(Date().timeIntervalSince1970))"
-                                let existingCount = configStore.config.layouts.filter { $0.columns == newCols && $0.rows == newRows }.count
-                                let name = existingCount > 0 ? "\(newCols)×\(newRows) (\(existingCount + 1))" : "\(newCols)×\(newRows)"
-                                let layout = GridLayout.uniform(id: id, name: name, columns: newCols, rows: newRows)
-                                configStore.addLayout(layout)
-                                configStore.setActiveLayout(id: id)
-                                hotkeyManager.update(config: configStore.config)
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .controlSize(.small)
-                        } label: {
-                            Text("Manage Layouts")
-                        }
-                        .font(.caption)
-                    }
-                }
-
-                // MARK: - Grid Preview
-                if let layout = configStore.activeLayout {
-                    GridPreviewView(
-                        layout: layout,
-                        keyLabels: KeyMap.build(for: configStore.config.keyStyle, columns: layout.columns, rows: layout.rows).labels
-                    )
-                    .frame(height: 100)
-
-                    // MARK: - Proportions
-                    DisclosureSection(isExpanded: $proportionsExpanded) {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("Columns")
-                                .font(.caption2)
-                                .foregroundColor(.secondary)
-                            ForEach(0..<layout.columns, id: \.self) { col in
-                                let weight = layout.columnWeights?[col] ?? 1.0
-                                HStack(spacing: 4) {
-                                    Text("C\(col + 1)")
-                                        .font(.caption2)
-                                        .frame(width: 22, alignment: .leading)
-                                    Slider(
-                                        value: Binding(
-                                            get: { layout.columnWeights?[col] ?? 1.0 },
-                                            set: { val in
-                                                configStore.setColumnWeight(layoutID: layout.id, index: col, value: val)
-                                                hotkeyManager.update(config: configStore.config)
-                                            }
-                                        ),
-                                        in: 0.1...5.0,
-                                        step: 0.1
-                                    )
-                                    Text(String(format: "%.1f", weight))
-                                        .font(.caption2)
-                                        .frame(width: 24, alignment: .trailing)
-                                }
-                            }
-
-                            Text("Rows")
-                                .font(.caption2)
-                                .foregroundColor(.secondary)
-                            ForEach(0..<layout.rows, id: \.self) { row in
-                                let weight = layout.rowWeights?[row] ?? 1.0
-                                HStack(spacing: 4) {
-                                    Text("R\(row + 1)")
-                                        .font(.caption2)
-                                        .frame(width: 22, alignment: .leading)
-                                    Slider(
-                                        value: Binding(
-                                            get: { layout.rowWeights?[row] ?? 1.0 },
-                                            set: { val in
-                                                configStore.setRowWeight(layoutID: layout.id, index: row, value: val)
-                                                hotkeyManager.update(config: configStore.config)
-                                            }
-                                        ),
-                                        in: 0.1...5.0,
-                                        step: 0.1
-                                    )
-                                    Text(String(format: "%.1f", weight))
-                                        .font(.caption2)
-                                        .frame(width: 24, alignment: .trailing)
-                                }
-                            }
-
-                            HStack {
-                                Spacer()
-                                Button("Reset to Uniform") {
-                                    configStore.resetWeights(layoutID: layout.id)
-                                    hotkeyManager.update(config: configStore.config)
-                                }
-                                .controlSize(.small)
-                                .disabled(!layout.hasCustomWeights)
-                            }
-                        }
-                    } label: {
-                        Text("Proportions")
-                    }
-                    .font(.caption)
-                }
-
-                // MARK: - Hotkeys Section
-                DisclosureSection(isExpanded: $hotkeysExpanded) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            ForEach(GriddleConfig.ModifierConfig.supportedKeys, id: \.self) { key in
-                                Toggle(key, isOn: Binding(
-                                    get: { configStore.config.modifier.activeKeys.contains(key) },
-                                    set: { isOn in
-                                        configStore.setModifier(key, isOn: isOn)
-                                        hotkeyManager.update(config: configStore.config)
-                                    }
-                                ))
-                                .toggleStyle(.button)
-                                .controlSize(.small)
-                                .disabled(!configStore.canTurnOffModifier(key))
-                                .help(configStore.canTurnOffModifier(key) ? "" : "At least one modifier is needed. Turn on another one first.")
-                            }
-                        }
-
-                        LabeledContent("Keys") {
-                            Picker("", selection: Binding(
-                                get: { configStore.config.keyStyle },
-                                set: { style in
-                                    configStore.config.keyStyle = style
-                                    hotkeyManager.update(config: configStore.config)
-                                }
-                            )) {
-                                Text("Spatial (Q/W/E)").tag(KeyStyle.spatial)
-                                Text("Numbers (1–9)").tag(KeyStyle.numbers)
-                            }
-                            .pickerStyle(.menu)
-                            .labelsHidden()
-                        }
-
-                        LabeledContent("Cycle layout") {
-                            Picker("", selection: Binding(
-                                get: { configStore.config.cycleKey },
-                                set: { key in
-                                    configStore.config.cycleKey = key
-                                    hotkeyManager.update(config: configStore.config)
-                                }
-                            )) {
-                                ForEach(CycleKey.allCases, id: \.self) { key in
-                                    Text(key.displayName).tag(key)
-                                }
-                            }
-                            .pickerStyle(.menu)
-                            .labelsHidden()
-                        }
-
-                        LabeledContent("Resize") {
-                            Picker("", selection: Binding(
-                                get: { configStore.config.resizeMode },
-                                set: { mode in configStore.config.resizeMode = mode }
-                            )) {
-                                Text("Up/Right grows").tag(ResizeMode.classic)
-                                Text("Arrow moves border").tag(ResizeMode.directional)
-                            }
-                            .pickerStyle(.menu)
-                            .labelsHidden()
-                        }
-
-                        Text("Tap modifiers to show grid, or hold modifier + key for instant move")
-                            .font(.caption2)
-                            .foregroundColor(.secondary)
-                    }
-                } label: {
-                    Label("Hotkeys", systemImage: "keyboard").font(.subheadline.bold())
-                }
-
-                // MARK: - Footer
-                LabeledContent("Theme") {
-                    Picker("", selection: Binding(
-                        get: { configStore.config.hudTheme },
-                        set: { theme in
-                            configStore.config.hudTheme = theme
-                        }
-                    )) {
-                        Text("System").tag(HUDTheme.system)
-                        Text("Green").tag(HUDTheme.green)
-                        Text("High Contrast").tag(HUDTheme.highContrast)
-                        Text("Purple").tag(HUDTheme.purple)
-                        Text("Orange").tag(HUDTheme.orange)
-                    }
-                    .pickerStyle(.menu)
-                    .labelsHidden()
-                }
-
-                Toggle("Launch at Login", isOn: $launchAtLogin)
-                    .onChange(of: launchAtLogin) { newValue in
-                        do {
-                            if newValue {
-                                try SMAppService.mainApp.register()
-                            } else {
-                                try SMAppService.mainApp.unregister()
-                            }
-                        } catch {
-                            NSLog("Griddle: Failed to update launch-at-login: \(error)")
-                            launchAtLogin = SMAppService.mainApp.status == .enabled
-                        }
-                    }
-
-                HStack {
-                    Text(Self.versionLabel(info: Bundle.main.infoDictionary ?? [:]))
-                        .font(.caption2)
-                        .foregroundColor(.secondary)
-                    Spacer()
-                    Button("Quit Griddle") {
-                        NSApplication.shared.terminate(nil)
-                    }
+            HStack {
+                Text("Griddle \(Self.versionLabel(info: Bundle.main.infoDictionary ?? [:]))")
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+                Spacer()
+                Button("Quit Griddle") {
+                    NSApplication.shared.terminate(nil)
                 }
             }
-            .padding()
-            .frame(width: 320)
+        }
+        .padding(16)
+        .frame(width: 340)
+    }
+
+    private func sectionTitle(_ title: String) -> some View {
+        Text(title).font(.headline)
+    }
+
+    // MARK: - Layout Section
+
+    @ViewBuilder
+    private var layoutRows: some View {
+        if let layout = configStore.activeLayout {
+            GridPreviewView(
+                layout: layout,
+                keyLabels: KeyMap.build(for: configStore.config.keyStyle, columns: layout.columns, rows: layout.rows).labels
+            )
+            .frame(height: 100)
+        }
+
+        SettingsRow("Default layout") {
+            Picker("Default layout", selection: Binding(
+                get: { configStore.config.activeLayoutID },
+                set: { id in
+                    configStore.setActiveLayout(id: id)
+                    hotkeyManager.update(config: configStore.config)
+                }
+            )) {
+                ForEach(configStore.config.layouts) { layout in
+                    Text(layout.displayName).tag(layout.id)
+                }
+            }
+        }
+
+        screenLayoutRows
+
+        if let layout = configStore.activeLayout {
+            Divider()
+            DisclosureSection(isExpanded: $proportionsExpanded) {
+                proportions(of: layout)
+            } label: {
+                Text("Proportions")
+            }
+        }
+
+        Divider()
+        DisclosureSection(isExpanded: $manageLayoutsExpanded) {
+            manageLayouts
+        } label: {
+            Text("Manage Layouts")
+        }
+    }
+
+    // MARK: - Proportions
+
+    @ViewBuilder
+    private func proportions(of layout: GridLayout) -> some View {
+        VStack(spacing: 6) {
+            ForEach(0..<layout.columns, id: \.self) { col in
+                weightSlider("Column \(col + 1)", value: Binding(
+                    get: { layout.columnWeights?[col] ?? 1.0 },
+                    set: { val in
+                        configStore.setColumnWeight(layoutID: layout.id, index: col, value: val)
+                        hotkeyManager.update(config: configStore.config)
+                    }
+                ))
+            }
+            ForEach(0..<layout.rows, id: \.self) { row in
+                weightSlider("Row \(row + 1)", value: Binding(
+                    get: { layout.rowWeights?[row] ?? 1.0 },
+                    set: { val in
+                        configStore.setRowWeight(layoutID: layout.id, index: row, value: val)
+                        hotkeyManager.update(config: configStore.config)
+                    }
+                ))
+                .padding(.top, row == 0 ? 6 : 0)
+            }
+
+            HStack {
+                Spacer()
+                Button("Make Equal") {
+                    configStore.resetWeights(layoutID: layout.id)
+                    hotkeyManager.update(config: configStore.config)
+                }
+                .disabled(!layout.hasCustomWeights)
+            }
+        }
+        .font(.subheadline)
+        .controlSize(.small)
+    }
+
+    private func weightSlider(_ title: String, value: Binding<Double>) -> some View {
+        HStack(spacing: 8) {
+            Text(title)
+                .frame(width: 56, alignment: .leading)
+            // Rounded here because a Slider with a step draws a tick mark for every step.
+            Slider(value: Binding(
+                get: { value.wrappedValue },
+                set: { newValue in
+                    var target = newValue
+                    // Without a step, an arrow key moves the slider by 0.2. Make it 0.1.
+                    if let event = NSApp.currentEvent, event.type == .keyDown, (123...126).contains(event.keyCode) {
+                        target = value.wrappedValue + (newValue > value.wrappedValue ? 0.1 : -0.1)
+                    }
+                    let rounded = min(max((target * 10).rounded() / 10, 0.1), 5.0)
+                    // Every change saves the config, so skip the ones that round to the same value.
+                    if rounded != value.wrappedValue { value.wrappedValue = rounded }
+                }
+            ), in: 0.1...5.0) {
+                Text(title)
+            }
+            .labelsHidden()
+            Text(String(format: "%.1f", value.wrappedValue))
+                .monospacedDigit()
+                .foregroundColor(.secondary)
+                .frame(width: 24, alignment: .trailing)
+        }
+    }
+
+    // MARK: - Manage Layouts
+
+    @ViewBuilder
+    private var manageLayouts: some View {
+        VStack(spacing: 8) {
+            ScrollView {
+                VStack(spacing: 6) {
+                    ForEach(configStore.config.layouts) { layout in
+                        layoutRow(layout)
+                    }
+                }
+                .padding(.vertical, 2)
+            }
+            .frame(maxHeight: 130)
+
+            HStack(spacing: 12) {
+                Stepper("\(newCols) \(newCols == 1 ? "column" : "columns")", value: $newCols, in: 1...6)
+                Stepper("\(newRows) \(newRows == 1 ? "row" : "rows")", value: $newRows, in: 1...4)
+                Spacer()
+                Button("Add") { addLayout() }
+                    .help("Add a \(newCols)×\(newRows) layout")
+            }
+        }
+        .font(.subheadline)
+        .controlSize(.small)
+    }
+
+    private func layoutRow(_ layout: GridLayout) -> some View {
+        let isActive = layout.id == configStore.config.activeLayoutID
+        return HStack(spacing: 10) {
+            if editingLayoutID == layout.id {
+                TextField("Name", text: $editingName, onCommit: {
+                    let trimmed = editingName.trimmingCharacters(in: .whitespaces)
+                    if !trimmed.isEmpty {
+                        configStore.renameLayout(id: layout.id, name: trimmed)
+                    }
+                    editingLayoutID = nil
+                })
+                .onExitCommand { editingLayoutID = nil }
+                .textFieldStyle(.roundedBorder)
+                .padding(.leading, 18)
+            } else {
+                Button {
+                    configStore.setActiveLayout(id: layout.id)
+                    hotkeyManager.update(config: configStore.config)
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "checkmark")
+                            .foregroundColor(.accentColor)
+                            .opacity(isActive ? 1 : 0)
+                            .frame(width: 12)
+                        Text(layout.displayName)
+
+                        let dims = "\(layout.columns)×\(layout.rows)"
+                        if layout.name != dims && !layout.name.hasPrefix(dims) {
+                            Text(dims)
+                                .foregroundColor(.secondary)
+                        }
+                        if isDuplicate(layout) {
+                            Text("Duplicate")
+                                .foregroundColor(.orange)
+                        }
+                        Spacer()
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isActive ? .isSelected : [])
+
+                Button {
+                    editingName = layout.name
+                    editingLayoutID = layout.id
+                } label: {
+                    Image(systemName: "pencil")
+                }
+                .buttonStyle(.plain)
+                .foregroundColor(.secondary)
+                .help("Rename")
+                .accessibilityLabel("Rename \(layout.displayName)")
+            }
+
+            if configStore.config.layouts.count > 1 {
+                Button(role: .destructive) {
+                    configStore.removeLayout(id: layout.id)
+                    hotkeyManager.update(config: configStore.config)
+                } label: {
+                    Image(systemName: "trash")
+                }
+                .buttonStyle(.plain)
+                .foregroundColor(.secondary)
+                .help("Remove")
+                .accessibilityLabel("Remove \(layout.displayName)")
+            }
+        }
+    }
+
+    private func addLayout() {
+        let id = "\(newCols)x\(newRows)_\(Int(Date().timeIntervalSince1970))"
+        let existingCount = configStore.config.layouts.filter { $0.columns == newCols && $0.rows == newRows }.count
+        let name = existingCount > 0 ? "\(newCols)×\(newRows) (\(existingCount + 1))" : "\(newCols)×\(newRows)"
+        let layout = GridLayout.uniform(id: id, name: name, columns: newCols, rows: newRows)
+        configStore.addLayout(layout)
+        configStore.setActiveLayout(id: id)
+        hotkeyManager.update(config: configStore.config)
+    }
+
+    // MARK: - Hotkeys Section
+
+    @ViewBuilder
+    private var hotkeyRows: some View {
+        SettingsRow("Modifiers") {
+            HStack(spacing: 6) {
+                ForEach(GriddleConfig.ModifierConfig.supportedKeys, id: \.self) { key in
+                    let canTurnOff = configStore.canTurnOffModifier(key)
+                    Toggle(isOn: Binding(
+                        get: { configStore.config.modifier.activeKeys.contains(key) },
+                        set: { isOn in
+                            configStore.setModifier(key, isOn: isOn)
+                            hotkeyManager.update(config: configStore.config)
+                        }
+                    )) {
+                        Image(systemName: Self.modifierSymbol(key)).frame(width: 18, height: 14)
+                    }
+                    .toggleStyle(.button)
+                    .disabled(!canTurnOff)
+                    .help(canTurnOff ? Self.modifierName(key) : "At least one modifier is needed. Turn on another one first.")
+                    .accessibilityLabel(Self.modifierName(key))
+                }
+            }
+        }
+
+        Divider()
+        SettingsRow("Cell keys") {
+            Picker("Cell keys", selection: Binding(
+                get: { configStore.config.keyStyle },
+                set: { style in
+                    configStore.config.keyStyle = style
+                    hotkeyManager.update(config: configStore.config)
+                }
+            )) {
+                Text("Spatial (Q/W/E)").tag(KeyStyle.spatial)
+                Text("Numbers (1–9)").tag(KeyStyle.numbers)
+            }
+        }
+
+        Divider()
+        SettingsRow("Cycle layouts") {
+            Picker("Cycle layouts", selection: Binding(
+                get: { configStore.config.cycleKey },
+                set: { key in
+                    configStore.config.cycleKey = key
+                    hotkeyManager.update(config: configStore.config)
+                }
+            )) {
+                ForEach(CycleKey.allCases, id: \.self) { key in
+                    Text(key.displayName).tag(key)
+                }
+            }
+        }
+
+        Divider()
+        SettingsRow("Resize") {
+            Picker("Resize", selection: Binding(
+                get: { configStore.config.resizeMode },
+                set: { mode in configStore.config.resizeMode = mode }
+            )) {
+                Text("Up/Right grows").tag(ResizeMode.classic)
+                Text("Arrow moves border").tag(ResizeMode.directional)
+            }
+        }
+
+        Divider()
+        let modifiers = GriddleConfig.ModifierConfig.supportedKeys
+            .filter { configStore.config.modifier.activeKeys.contains($0) }
+            .map(Self.modifierName).joined(separator: "-")
+        Text("Tap \(modifiers) to show the grid. Hold and press a cell key to move the window straight away.")
+            .font(.subheadline)
+            .foregroundColor(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    static func modifierSymbol(_ key: String) -> String {
+        ["ctrl": "control", "alt": "option", "cmd": "command"][key] ?? "questionmark"
+    }
+
+    static func modifierName(_ key: String) -> String {
+        ["ctrl": "Control", "alt": "Option", "cmd": "Command"][key] ?? key
+    }
+
+    // MARK: - General Section
+
+    @ViewBuilder
+    private var generalRows: some View {
+        SettingsRow("Overlay theme") {
+            Picker("Overlay theme", selection: Binding(
+                get: { configStore.config.hudTheme },
+                set: { theme in
+                    configStore.config.hudTheme = theme
+                }
+            )) {
+                Text("System").tag(HUDTheme.system)
+                Text("Green").tag(HUDTheme.green)
+                Text("High Contrast").tag(HUDTheme.highContrast)
+                Text("Purple").tag(HUDTheme.purple)
+                Text("Orange").tag(HUDTheme.orange)
+            }
+        }
+
+        Divider()
+        SettingsRow("Launch at login") {
+            Toggle("Launch at login", isOn: $launchAtLogin)
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+                .onChange(of: launchAtLogin) { newValue in
+                    do {
+                        if newValue {
+                            try SMAppService.mainApp.register()
+                        } else {
+                            try SMAppService.mainApp.unregister()
+                        }
+                    } catch {
+                        NSLog("Griddle: Failed to update launch-at-login: \(error)")
+                        launchAtLogin = SMAppService.mainApp.status == .enabled
+                    }
+                }
+        }
     }
 
     // MARK: - Version
@@ -382,6 +438,7 @@ public struct SettingsView: View {
                 let screenLayouts = configStore.config.layoutsForScreen(key: screen.id)
                 let hasCustomPool = configStore.config.screenLayoutPools[screen.id] != nil
 
+                Divider()
                 DisclosureSection(isExpanded: Binding(
                     get: { expandedScreenIDs.contains(screen.id) },
                     set: { isOn in
@@ -433,49 +490,98 @@ public struct SettingsView: View {
                         }
                     }
                 } label: {
-                    Text(screen.localizedName)
+                    Text(screen.localizedName).lineLimit(1)
                 } accessory: {
-                    Picker("", selection: Binding(
-                        get: {
-                            configStore.config.screenLayouts[screen.id] ?? ""
-                        },
-                        set: { id in
-                            if id.isEmpty {
-                                configStore.removeScreenLayout(screen: screen)
-                            } else {
-                                configStore.setScreenLayout(screen: screen, layoutID: id)
+                    FittedControl {
+                        Picker("Layout for \(screen.localizedName)", selection: Binding(
+                            get: {
+                                configStore.config.screenLayouts[screen.id] ?? ""
+                            },
+                            set: { id in
+                                if id.isEmpty {
+                                    configStore.removeScreenLayout(screen: screen)
+                                } else {
+                                    configStore.setScreenLayout(screen: screen, layoutID: id)
+                                }
+                                hotkeyManager.update(config: configStore.config)
                             }
-                            hotkeyManager.update(config: configStore.config)
-                        }
-                    )) {
-                        Text("Default").tag("")
-                        ForEach(screenLayouts) { layout in
-                            Text(layout.displayName).tag(layout.id)
+                        )) {
+                            Text("Default").tag("")
+                            ForEach(screenLayouts) { layout in
+                                Text(layout.displayName).tag(layout.id)
+                            }
                         }
                     }
-                    .pickerStyle(.menu)
-                    .labelsHidden()
-                    .frame(width: 80)
                 }
-                .font(.caption)
             }
         }
     }
 }
 
-// MARK: - Disclosure section
+// MARK: - Building blocks
+
+/// A rounded box of settings rows, like the ones in System Settings.
+struct SettingsCard<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) { content() }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 10).fill(Color.primary.opacity(0.04)))
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.primary.opacity(0.08)))
+    }
+}
+
+/// A label on the left with its control lined up on the right.
+struct SettingsRow<Control: View>: View {
+    let title: String
+    let control: Control
+
+    init(_ title: String, @ViewBuilder control: () -> Control) {
+        self.title = title
+        self.control = control()
+    }
+
+    var body: some View {
+        HStack {
+            Text(title)
+                .lineLimit(1)
+                .layoutPriority(2)
+                .accessibilityHidden(true) // The control carries the same label
+            Spacer(minLength: 0)
+            FittedControl { control }
+        }
+    }
+}
+
+/// A control at its natural width, or narrower if that would squash the label next to it.
+struct FittedControl<Control: View>: View {
+    @ViewBuilder var control: () -> Control
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            control().fixedSize()
+            control()
+        }
+        .labelsHidden()
+        .layoutPriority(1)
+    }
+}
 
 /// Like DisclosureGroup, but the arrow and label are one button. DisclosureGroup only makes the
 /// arrow focusable, so its focus ring cuts into the label.
 struct DisclosureSection<Content: View, LabelView: View, Accessory: View>: View {
     @Binding var isExpanded: Bool
+    var spacing: CGFloat = 8
     @ViewBuilder var content: () -> Content
     @ViewBuilder var label: () -> LabelView
     /// Controls at the end of the header, kept outside the button.
     @ViewBuilder var accessory: () -> Accessory
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: spacing) {
             HStack {
                 Button {
                     withAnimation { isExpanded.toggle() }
@@ -495,21 +601,22 @@ struct DisclosureSection<Content: View, LabelView: View, Accessory: View>: View 
                 .buttonStyle(.plain)
                 .padding(.leading, -3) // Keep the arrow lined up with the controls around it
                 .accessibilityValue(isExpanded ? "expanded" : "collapsed")
-                Spacer()
+                .layoutPriority(2)
+                Spacer(minLength: 0)
                 accessory()
             }
             if isExpanded {
-                VStack(spacing: 8) { content() }
-                    .frame(maxWidth: .infinity)
+                VStack(alignment: .leading, spacing: 8) { content() }
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }
 }
 
 extension DisclosureSection where Accessory == EmptyView {
-    init(isExpanded: Binding<Bool>, @ViewBuilder content: @escaping () -> Content,
+    init(isExpanded: Binding<Bool>, spacing: CGFloat = 8, @ViewBuilder content: @escaping () -> Content,
          @ViewBuilder label: @escaping () -> LabelView) {
-        self.init(isExpanded: isExpanded, content: content, label: label, accessory: { EmptyView() })
+        self.init(isExpanded: isExpanded, spacing: spacing, content: content, label: label, accessory: { EmptyView() })
     }
 }
 
