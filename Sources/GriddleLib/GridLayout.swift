@@ -256,18 +256,13 @@ extension GriddleConfig {
             .appendingPathComponent("config.json")
     }
 
-    public static func load() -> GriddleConfig {
-        let url = configURL
-        guard FileManager.default.fileExists(atPath: url.path),
-              let data = try? Data(contentsOf: url),
-              let config = try? JSONDecoder().decode(GriddleConfig.self, from: data) else {
-            return .default
-        }
-        return config
+    /// Reads the config at `url`. Returns nil if there is no file; throws if it can't be read or parsed.
+    static func read(from url: URL) throws -> GriddleConfig? {
+        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+        return try JSONDecoder().decode(GriddleConfig.self, from: Data(contentsOf: url))
     }
 
-    public func save() {
-        let url = GriddleConfig.configURL
+    func save(to url: URL) {
         let dir = url.deletingLastPathComponent()
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         if let data = try? JSONEncoder().encode(self) {

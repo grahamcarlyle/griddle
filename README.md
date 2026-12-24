@@ -140,3 +140,5 @@ Settings are available via the menu-bar icon (grid icon). You can:
 - Enable launch at login
 
 The config file lives at `~/.config/griddle/config.json` and is automatically updated when you change settings. You can also define custom layouts with non-uniform cells (different `colSpan`/`rowSpan`) directly in the JSON.
+
+If the file can't be read (for example, a typo in the JSON), Griddle starts with the default settings and keeps a copy of your file at `~/.config/griddle/config.invalid.json`.

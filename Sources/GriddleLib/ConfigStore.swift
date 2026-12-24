@@ -4,17 +4,59 @@ import Combine
 /// Observable wrapper around GriddleConfig that persists changes automatically.
 public class ConfigStore: ObservableObject {
     @Published public var config: GriddleConfig {
-        didSet { config.save() }
+        didSet {
+            if let saveURL { config.save(to: saveURL) }
+        }
     }
 
-    public init() {
-        config = GriddleConfig.load()
-        sortLayouts()
+    /// Where changes are persisted. Nil means changes are kept in memory only.
+    private let saveURL: URL?
+
+    /// Creates a ConfigStore backed by the user's config file.
+    public convenience init() {
+        self.init(configURL: GriddleConfig.configURL)
+    }
+
+    /// Creates a ConfigStore backed by the config file at `configURL`.
+    ///
+    /// If the file can't be parsed, defaults are used and the file is left as it is until the
+    /// next change. It is copied to `config.invalid.json` first, so that change can't lose it.
+    init(configURL: URL) {
+        var saveURL: URL? = configURL
+        var loaded = GriddleConfig.default
+        do {
+            if let existing = try GriddleConfig.read(from: configURL) {
+                loaded = existing
+            } else {
+                loaded.save(to: configURL)
+            }
+        } catch {
+            NSLog("Griddle: Could not read \(configURL.path), using defaults: \(error)")
+            do {
+                try Self.backUpInvalidConfig(at: configURL)
+            } catch {
+                NSLog("Griddle: Could not back up the config, so changes won't be saved: \(error)")
+                saveURL = nil
+            }
+        }
+        loaded.layouts = Self.sorted(loaded.layouts)
+        self.saveURL = saveURL
+        self.config = loaded
     }
 
     /// Creates a ConfigStore with a specific config (no file I/O).
     public init(config: GriddleConfig) {
+        self.saveURL = nil
         self.config = config
+    }
+
+    static func invalidConfigBackupURL(for configURL: URL) -> URL {
+        configURL.deletingLastPathComponent().appendingPathComponent("config.invalid.json")
+    }
+
+    private static func backUpInvalidConfig(at url: URL) throws {
+        // Write the contents rather than copying the item, so a symlinked config is backed up too.
+        try Data(contentsOf: url).write(to: invalidConfigBackupURL(for: url), options: .atomic)
     }
 
     public var activeLayout: GridLayout? {
@@ -86,7 +128,11 @@ public class ConfigStore: ObservableObject {
     }
 
     private func sortLayouts() {
-        config.layouts.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        config.layouts = Self.sorted(config.layouts)
+    }
+
+    private static func sorted(_ layouts: [GridLayout]) -> [GridLayout] {
+        layouts.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
     public func setColumnWeight(layoutID: String, index: Int, value: Double) {
