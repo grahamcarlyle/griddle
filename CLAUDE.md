@@ -28,6 +28,7 @@ swift test                      # Run all tests
 - `ScreenInfo` frames and window positions use AX/Quartz coordinates (top-left origin); AppKit windows use bottom-left. Convert with `CGRect.flippedVertically` only at the AppKit boundary. macOS moves some misplaced panels back on screen, so a mix-up may only show with a visible Dock or stacked monitors.
 - JetBrains IDEs enable `AXEnhancedUserInterface` which causes AX position/size sets to revert. `RealDisplaySystem.setFrame` temporarily disables it (matching Rectangle, Loop, and Yabai).
 - `HUDController.commitWeightsIfNeeded()` fires `onLayoutEdited` → `configStore.updateLayout` → Combine `$config.sink` → `hudController.update()` → `dismissHUD()`, which nils `editedLayout`. Any code that reads `editedLayout` after committing weights must capture it into a local variable first.
+- Snapshots in `Tests/Snapshots` are compared pixel for pixel and only match when rendered on CI's `macos-15` runner. Never commit locally generated ones. After an intended UI change, push the branch, run `gh workflow run bless-snapshots.yml --ref <branch>`, review the updated pictures, then merge. To check a UI change locally, generate snapshots from `main` and from your branch on the same Mac and compare those.
 
 ## Architecture
 
