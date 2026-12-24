@@ -2,6 +2,14 @@ name: Build
 
 on:
   push:
+    # Nothing here is built or tested, so a push that changes only these files needs no run.
+    # Keep the demo out of this list: the snapshot test checks what it draws.
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'screenshots/**'
+      - 'griddle.png'
+      - 'LICENSE'
   # Running this by hand on main always publishes, even when the app hasn't changed.
   workflow_dispatch:
 
