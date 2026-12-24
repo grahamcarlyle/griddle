@@ -93,6 +93,9 @@ class DemoController {
         if !frames.isEmpty {
             // One pixel per point keeps the guide's files small, even when drawn on a Retina Mac
             let size = desktopView!.bounds.size
+            if let step = sequence.readmeStep {
+                savePNG(image: scaled(frames[step].0, to: size), to: "\(outputDir)/readme.png")
+            }
             composeAPNG(frames: frames.map { (scaled($0.0, to: size), $0.1) }, name: sequence.name)
             // Save individual frame PNGs for snapshot testing
             let framesDir = "\(outputDir)/frames"

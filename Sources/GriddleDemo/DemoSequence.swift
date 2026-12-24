@@ -31,6 +31,7 @@ struct DemoStep {
 struct DemoSequence {
     let name: String        // output filename stem
     let steps: [DemoStep]
+    var readmeStep: Int?    // step also saved on its own, as the README's main picture
 
     static let all: [DemoSequence] = [
         windowTiling,
@@ -103,7 +104,8 @@ struct DemoSequence {
                 hold: 2.0,
                 actions: [.pressEnter]
             ),
-        ]
+        ],
+        readmeStep: 3
     )
 
     // MARK: - Arrow key navigation

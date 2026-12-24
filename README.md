@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img src="screenshot.png" width="720" alt="Griddle HUD overlay showing a 2×2 grid on the desktop">
+  <img src="screenshots/readme.png" width="720" alt="Griddle HUD overlay showing a 3×2 grid on the desktop, with the top-left and top-middle cells selected">
 </p>
 
 Griddle is a lightweight menu-bar utility inspired by [GNOME Tactile](https://extensions.gnome.org/extension/4548/tactile/). It lets you snap the focused window into grid positions using global keyboard shortcuts — no mouse required. A translucent HUD overlay shows the grid so you always know where your windows will land.
