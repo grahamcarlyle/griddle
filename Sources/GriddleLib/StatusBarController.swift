@@ -11,6 +11,8 @@ public class StatusBarController: NSObject, NSPopoverDelegate {
     private var clickMonitor: Any?
     /// The app that was in front when the popover opened, to return focus to when it closes.
     private var previousApp: NSRunningApplication?
+    /// When the popover last closed, in system uptime like event timestamps.
+    private var closedAt: TimeInterval = 0
 
     public init(configStore: ConfigStore, hotkeyManager: HotkeyManager, displaySystem: DisplaySystem) {
         self.configStore = configStore
@@ -27,6 +29,7 @@ public class StatusBarController: NSObject, NSPopoverDelegate {
             button.image = NSImage(systemSymbolName: "grid", accessibilityDescription: "Griddle")
             button.action = #selector(togglePopover)
             button.target = self
+            button.sendAction(on: .leftMouseDown) // Open on press, like a menu
         }
     }
 
@@ -41,11 +44,16 @@ public class StatusBarController: NSObject, NSPopoverDelegate {
         hostingController.sizingOptions = [.preferredContentSize]
         popover.contentSize = NSSize(width: 340, height: 520)
         popover.contentViewController = hostingController
+        // Do the first layout now, so that the first click doesn't have to wait for it.
+        hostingController.view.layoutSubtreeIfNeeded()
     }
 
     @objc private func togglePopover() {
         if popover.isShown {
             closePopover()
+        } else if let event = NSApp.currentEvent, event.type == .leftMouseDown, closedAt >= event.timestamp {
+            // This click on the icon has just closed the popover, so don't open it again.
+            return
         } else if let button = statusItem.button {
             previousApp = NSWorkspace.shared.frontmostApplication
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
@@ -66,6 +74,7 @@ public class StatusBarController: NSObject, NSPopoverDelegate {
 
     /// Called however the popover was closed, including with Escape.
     public func popoverDidClose(_ notification: Notification) {
+        closedAt = ProcessInfo.processInfo.systemUptime
         if let monitor = clickMonitor {
             NSEvent.removeMonitor(monitor)
             clickMonitor = nil
