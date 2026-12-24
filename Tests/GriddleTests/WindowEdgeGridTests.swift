@@ -8,10 +8,10 @@ struct WindowEdgeGridTests {
     let area = CGRect(x: 0, y: 25, width: 1920, height: 1055)
 
     /// Column and row lines in points, including the edges of the area. Leaves out splitting unless asked.
-    private func lines(_ windows: [CGRect], focused: CGRect? = nil, area: CGRect? = nil, minDivisions: Int = 1) -> (x: [Int], y: [Int]) {
+    private func lines(_ windows: [CGRect], focused: CGRect? = nil, area: CGRect? = nil, atLeast: (columns: Int, rows: Int) = (1, 1)) -> (x: [Int], y: [Int]) {
         let area = area ?? self.area
-        let layout = WindowEdgeGrid.layout(from: .windowEdges, windows: WindowArrangement(focused: focused, others: windows), area: area,
-                                           minDivisions: minDivisions)
+        let base = GridLayout.uniform(id: "edges", name: "Edges", columns: atLeast.columns, rows: atLeast.rows)
+        let layout = WindowEdgeGrid.layout(from: base, windows: WindowArrangement(focused: focused, others: windows), area: area)
         return (layout.columnOffsets().map { Int((area.minX + $0 * area.width).rounded()) },
                 layout.rowOffsets().map { Int((area.minY + $0 * area.height).rounded()) })
     }
@@ -26,7 +26,7 @@ struct WindowEdgeGridTests {
     @Test("big cells are split evenly until there are three columns and rows")
     func splits() {
         func split(_ windows: [CGRect], focused: CGRect? = nil, area: CGRect? = nil) -> (x: [Int], y: [Int]) {
-            lines(windows, focused: focused, area: area, minDivisions: WindowEdgeGrid.minDivisions)
+            lines(windows, focused: focused, area: area, atLeast: (3, 3))
         }
         // No windows: an even 3×3
         #expect(split([]).x == [0, 640, 1280, 1920])
@@ -41,6 +41,10 @@ struct WindowEdgeGridTests {
                        CGRect(x: 700, y: 25, width: 500, height: 1055)]
         #expect(split(columns).x == [0, 300, 700, 1200, 1920])
         #expect(split(Array(columns.prefix(2))).x == [0, 300, 700, 1920])
+        // More, if that's what is set
+        let more = lines([], focused: CGRect(x: 0, y: 25, width: 1200, height: 1055), atLeast: (6, 4))
+        #expect(more.x == [0, 300, 600, 900, 1200, 1560, 1920])
+        #expect(more.y.count == 5)
         // Never into cells that are too small
         #expect(split([], area: CGRect(x: 0, y: 0, width: 400, height: 300)).x == [0, 200, 400])
     }
@@ -181,6 +185,35 @@ struct WindowEdgesLayoutTests {
         #expect(isClose(system.focusedWindow?.frame, expected))
         manager.handleGridKey(r) // No such cell
         #expect(isClose(system.focusedWindow?.frame, expected))
+    }
+
+    @Test("a fourth row is reached with two key presses, and every key it could need is a hotkey")
+    func fourRows() {
+        for style in KeyStyle.allCases {
+            let store = ConfigStore(config: config)
+            store.config.keyStyle = style
+            store.setSmallestGrid(layoutID: GridLayout.windowEdges.id, columns: 6, rows: 4)
+            let system = SimulatedDisplaySystem()
+            let layout = store.activeLayout!.resolved(on: system.mainScreen!, using: system)
+            #expect(layout.columns == 6 && layout.rows == 4)
+            let map = KeyMap.build(for: style, columns: layout.columns, rows: layout.rows)
+            #expect(map.labels.count == 24)
+            let manager = HotkeyManager(config: store.config, displaySystem: system, inputSource: ScriptedInputSource())
+            #expect(Set(map.topLevelKeyCodes).isSubset(of: manager.gridHotKeyCodes))
+        }
+    }
+
+    @Test("the smallest grid is saved, and only for this kind of layout")
+    func smallestGridSaved() throws {
+        let store = ConfigStore(config: .default)
+        store.renameLayout(id: GridLayout.windowEdges.id, name: "Mine")
+        store.setSmallestGrid(layoutID: GridLayout.windowEdges.id, columns: 5, rows: 2)
+        store.setSmallestGrid(layoutID: "2x2", columns: 5, rows: 2)
+        let saved = try JSONDecoder().decode(GriddleConfig.self, from: JSONEncoder().encode(store.config))
+        let dynamic = saved.layouts.first { $0.isDynamic }
+        let layout = try #require(dynamic)
+        #expect(layout.columns == 5 && layout.rows == 2 && layout.cells.count == 10 && layout.name == "Mine")
+        #expect(saved.layouts.first { $0.id == "2x2" }?.columns == 2)
     }
 
     @Test("resizing with Shift+arrow applies to the move but isn't saved")

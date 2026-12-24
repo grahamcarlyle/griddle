@@ -54,10 +54,9 @@ public struct GridLayout: Codable, Identifiable {
         return GridLayout(id: id, name: name, columns: columns, rows: rows, cells: cells)
     }
 
-    /// The layout that follows window edges. Its saved grid is only used by versions of Griddle
-    /// from before this kind of layout existed.
+    /// The layout that follows window edges. Its saved columns and rows are the fewest it can have.
     public static var windowEdges: GridLayout {
-        var layout = uniform(id: "window-edges", name: "Window Edges", columns: 2, rows: 2)
+        var layout = uniform(id: "window-edges", name: "Window Edges", columns: 3, rows: 3)
         layout.kind = .windowEdges
         return layout
     }

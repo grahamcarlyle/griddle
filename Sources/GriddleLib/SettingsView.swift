@@ -190,11 +190,12 @@ public struct SettingsView: View {
                 VStack(spacing: 6) {
                     ForEach(configStore.config.layouts) { layout in
                         layoutRow(layout)
+                        if layout.isDynamic { smallestGridRow(layout) }
                     }
                 }
                 .padding(.vertical, 2)
             }
-            .frame(maxHeight: 130)
+            .frame(maxHeight: 156)
 
             if !configStore.config.layouts.contains(where: \.isDynamic) {
                 Button("Add Window Edges") {
@@ -205,7 +206,9 @@ public struct SettingsView: View {
                 .frame(maxWidth: .infinity, alignment: .trailing)
             }
 
+            Divider()
             HStack(spacing: 12) {
+                Text("New:")
                 Stepper("\(newCols) \(newCols == 1 ? "column" : "columns")", value: $newCols, in: 1...6)
                 Stepper("\(newRows) \(newRows == 1 ? "row" : "rows")", value: $newRows, in: 1...4)
                 Spacer()
@@ -284,6 +287,30 @@ public struct SettingsView: View {
                 .accessibilityLabel("Remove \(layout.displayName)")
             }
         }
+    }
+
+    /// Shown under the layout it belongs to, lined up with its name.
+    private func smallestGridRow(_ layout: GridLayout) -> some View {
+        HStack(spacing: 12) {
+            Text("At least")
+            Stepper("\(layout.columns) \(layout.columns == 1 ? "column" : "columns")", value: Binding(
+                get: { layout.columns },
+                set: { setSmallestGrid(of: layout, columns: $0, rows: layout.rows) }
+            ), in: 1...WindowEdgeGrid.maxColumns)
+            Stepper("\(layout.rows) \(layout.rows == 1 ? "row" : "rows")", value: Binding(
+                get: { layout.rows },
+                set: { setSmallestGrid(of: layout, columns: layout.columns, rows: $0) }
+            ), in: 1...WindowEdgeGrid.maxRows)
+            Spacer()
+        }
+        .foregroundColor(.secondary)
+        .padding(.leading, 18)
+        .help("When your windows give fewer than this, the biggest cells are split evenly")
+    }
+
+    private func setSmallestGrid(of layout: GridLayout, columns: Int, rows: Int) {
+        configStore.setSmallestGrid(layoutID: layout.id, columns: columns, rows: rows)
+        hotkeyManager.update(config: configStore.config)
     }
 
     private func addLayout() {

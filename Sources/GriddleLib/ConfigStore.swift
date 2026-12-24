@@ -138,6 +138,15 @@ public class ConfigStore: ObservableObject {
         config.layouts[index] = layout
     }
 
+    /// Sets the fewest columns and rows a layout that follows window edges can have.
+    func setSmallestGrid(layoutID: String, columns: Int, rows: Int) {
+        guard let index = config.layouts.firstIndex(where: { $0.id == layoutID && $0.isDynamic }) else { return }
+        let old = config.layouts[index]
+        var layout = GridLayout.uniform(id: old.id, name: old.name, columns: columns, rows: rows)
+        layout.kind = old.kind
+        config.layouts[index] = layout
+    }
+
     public func renameLayout(id: String, name: String) {
         guard let index = config.layouts.firstIndex(where: { $0.id == id }) else { return }
         config.layouts[index].name = name

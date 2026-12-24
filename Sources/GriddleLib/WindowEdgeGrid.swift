@@ -15,11 +15,11 @@ public struct WindowArrangement: Equatable {
 
 /// Builds a grid whose lines follow the edges of the windows already on screen.
 enum WindowEdgeGrid {
-    /// Three rows at most, so that letter keys never need a second key press.
     static let maxColumns = 6
-    static let maxRows = 3
-    /// When windows give fewer columns or rows than this, the biggest are split evenly to make it up.
-    static let minDivisions = 3
+    /// Four rows is also the most that number keys can cover with six columns.
+    static let maxRows = 4
+    /// Window edges alone never give more rows than letter keys can reach with one key press.
+    private static let maxRowsFromEdges = 3
 
     /// Lines closer together than this would make cells too small to be useful.
     private static let minCellSize = CGSize(width: 160, height: 120)
@@ -30,9 +30,9 @@ enum WindowEdgeGrid {
 
     /// `base` with its grid replaced by one that follows the windows within `area`.
     ///
-    /// The window being moved only counts when it's the only one to be seen.
-    static func layout(from base: GridLayout, windows: WindowArrangement, area: CGRect,
-                       minDivisions: Int = minDivisions) -> GridLayout {
+    /// When the windows give fewer columns or rows than `base` has, the biggest are split evenly
+    /// to make it up. The window being moved only counts when it's the only one to be seen.
+    static func layout(from base: GridLayout, windows: WindowArrangement, area: CGRect) -> GridLayout {
         var clipped = visibleOthers(in: windows, area: area)
         if clipped.isEmpty, let focused = windows.focused?.intersection(area), !focused.isEmpty {
             clipped = [focused]
@@ -42,11 +42,11 @@ enum WindowEdgeGrid {
         let columnLines = lines(from: verticalEdges(of: clipped), start: area.minX, end: area.maxX,
                                 minGap: minCellSize.width, limit: maxColumns - 1)
         let rowLines = lines(from: verticalEdges(of: transposed), start: area.minY, end: area.maxY,
-                             minGap: minCellSize.height, limit: maxRows - 1)
+                             minGap: minCellSize.height, limit: maxRowsFromEdges - 1)
         let columns = split(sizes(lines: columnLines, start: area.minX, end: area.maxX),
-                            into: minDivisions, minSize: minCellSize.width)
+                            into: min(base.columns, maxColumns), minSize: minCellSize.width)
         let rows = split(sizes(lines: rowLines, start: area.minY, end: area.maxY),
-                         into: minDivisions, minSize: minCellSize.height)
+                         into: min(base.rows, maxRows), minSize: minCellSize.height)
 
         var layout = GridLayout.uniform(id: base.id, name: base.name, columns: columns.count, rows: rows.count)
         layout.kind = base.kind

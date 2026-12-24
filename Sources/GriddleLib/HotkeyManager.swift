@@ -38,18 +38,19 @@ public class HotkeyManager {
     private static func buildKeyMaps(for config: GriddleConfig) -> [String: KeyMap] {
         var maps: [String: KeyMap] = [:]
         for layout in config.layoutsInUse() where maps[layout.id] == nil {
-            // A layout that follows window edges can be any size up to the biggest, so register keys for that.
-            maps[layout.id] = KeyMap.build(
-                for: config.keyStyle,
-                columns: layout.isDynamic ? WindowEdgeGrid.maxColumns : layout.columns,
-                rows: layout.isDynamic ? WindowEdgeGrid.maxRows : layout.rows)
+            maps[layout.id] = KeyMap.build(for: config.keyStyle, columns: layout.columns, rows: layout.rows)
         }
         return maps
     }
 
     /// Key codes needing a hotkey: all direct and prefix keys used by any layout in use.
     var gridHotKeyCodes: [UInt16] {
-        Set(keyMaps.values.flatMap(\.topLevelKeyCodes)).sorted()
+        var codes = Set(keyMaps.values.flatMap(\.topLevelKeyCodes))
+        if config.layoutsInUse().contains(where: \.isDynamic) {
+            // The grid isn't known until a key is pressed. With three rows, every key gets used.
+            codes.formUnion(KeyMap.build(for: config.keyStyle, columns: WindowEdgeGrid.maxColumns, rows: 3).topLevelKeyCodes)
+        }
+        return codes.sorted()
     }
 
     public func register() {
