@@ -36,7 +36,7 @@ public class StatusBarController: NSObject, NSPopoverDelegate {
     /// A 3×3 grid on a slightly raised plate. The system "grid" symbol has no border, so it looks like a hash.
     ///
     /// Lines are 1 point and cells 4 points, on whole points, so that they come out even on non-Retina screens.
-    static func menuBarIcon() -> NSImage {
+    public static func menuBarIcon() -> NSImage {
         let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { rect in
             let plate = NSRect(x: 1, y: 1, width: 16, height: 16)
             NSColor.black.set()

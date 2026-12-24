@@ -14,7 +14,11 @@ class DemoHUDPresenter: HUDPresenter {
     func showOverlay(on screen: ScreenInfo, layout: GridLayout, keyLabels: [String], theme: HUDTheme) {
         dismiss()
         guard let parent = parentView else { return }
-        let view = HUDOverlayView(frame: NSRect(origin: .zero, size: screen.frame.size))
+        // Below the menu bar, as in the app. ScreenInfo measures from the top, the parent view from the bottom.
+        let area = screen.visibleFrame
+        let view = HUDOverlayView(frame: NSRect(
+            x: area.minX, y: screen.frame.maxY - area.maxY, width: area.width, height: area.height
+        ))
         view.layout = layout
         view.keyLabels = keyLabels
         view.theme = theme

@@ -91,7 +91,9 @@ class DemoController {
         }
 
         if !frames.isEmpty {
-            composeAPNG(frames: frames, name: sequence.name)
+            // One pixel per point keeps the guide's files small, even when drawn on a Retina Mac
+            let size = desktopView!.bounds.size
+            composeAPNG(frames: frames.map { (scaled($0.0, to: size), $0.1) }, name: sequence.name)
             // Save individual frame PNGs for snapshot testing
             let framesDir = "\(outputDir)/frames"
             try? FileManager.default.createDirectory(atPath: framesDir, withIntermediateDirectories: true)
@@ -230,6 +232,19 @@ class DemoController {
         context.fill(bounds)
         context.draw(image, in: bounds)
         return context.makeImage()
+    }
+
+    private func scaled(_ image: CGImage, to size: CGSize) -> CGImage {
+        let width = Int(size.width), height = Int(size.height)
+        guard image.width != width || image.height != height,
+              let context = CGContext(
+                  data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                  space: image.colorSpace ?? CGColorSpaceCreateDeviceRGB(),
+                  bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+              ) else { return image }
+        context.interpolationQuality = .high
+        context.draw(image, in: CGRect(origin: .zero, size: size))
+        return context.makeImage() ?? image
     }
 
     // MARK: - APNG Composition

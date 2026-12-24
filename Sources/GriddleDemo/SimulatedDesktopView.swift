@@ -25,26 +25,7 @@ class SimulatedDesktopView: NSView {
         )
         gradient?.draw(in: bounds, angle: -90)
 
-        // Menu bar
-        let menuBarHeight: CGFloat = 25
-        let menuBarRect = NSRect(x: 0, y: bounds.height - menuBarHeight, width: bounds.width, height: menuBarHeight)
-        NSColor(calibratedWhite: 0.15, alpha: 0.85).setFill()
-        menuBarRect.fill()
-
-        // Menu bar text
-        let menuFont = NSFont.systemFont(ofSize: 13, weight: .semibold)
-        let menuAttrs: [NSAttributedString.Key: Any] = [
-            .font: menuFont,
-            .foregroundColor: NSColor.white
-        ]
-        let appleSymbol = "" // Apple logo placeholder
-        appleSymbol.draw(at: NSPoint(x: 14, y: bounds.height - 20), withAttributes: menuAttrs)
-
-        let menuLightAttrs: [NSAttributedString.Key: Any] = [
-            .font: NSFont.systemFont(ofSize: 13),
-            .foregroundColor: NSColor.white.withAlphaComponent(0.9)
-        ]
-        "Finder  File  Edit  View  Go  Window  Help".draw(at: NSPoint(x: 36, y: bounds.height - 20), withAttributes: menuLightAttrs)
+        drawMenuBar(in: bounds)
 
         // Draw each simulated window (AX coordinates: top-left origin → flip to AppKit bottom-left)
         // Unfocused windows first, focused window last (on top)
@@ -55,6 +36,86 @@ class SimulatedDesktopView: NSView {
             drawWindow(window, in: bounds)
         }
     }
+
+    // MARK: - Menu Bar
+
+    /// The Apple menu and the focused app's menus on the left; Griddle, common status icons and the clock on the right.
+    private func drawMenuBar(in bounds: NSRect) {
+        let height: CGFloat = 25
+        let bar = NSRect(x: 0, y: bounds.height - height, width: bounds.width, height: height)
+        NSColor(calibratedWhite: 0.15, alpha: 0.85).setFill()
+        bar.fill()
+
+        let appName = displaySystem.windows.first(where: \.isFocused)?.appName ?? "Finder"
+        drawMenuBarImage(Self.symbol("apple.logo", size: 15), centredAt: 21, in: bar)
+        var x: CGFloat = 40
+        x += drawMenuBarText(appName, weight: .bold, at: x, in: bar) + 21
+        for menu in Self.menus(for: appName) {
+            x += drawMenuBarText(menu, at: x, in: bar) + 21
+        }
+
+        // A fixed time, so that the snapshots don't change
+        let clock = "Thu 2 Apr  09:41"
+        x = bar.maxX - 14 - Self.menuBarText(clock).size().width
+        drawMenuBarText(clock, at: x, in: bar)
+        let statusImages = [
+            Self.symbol("switch.2", size: 13),
+            Self.symbol("magnifyingglass", size: 13),
+            Self.symbol("wifi", size: 13),
+            Self.symbol("battery.100", size: 16),
+            StatusBarController.menuBarIcon(),
+        ]
+        x -= 14
+        for image in statusImages.compactMap({ $0 }) {
+            drawMenuBarImage(image, centredAt: x - image.size.width / 2, in: bar)
+            x -= image.size.width + 16
+        }
+    }
+
+    private static func menus(for appName: String) -> [String] {
+        switch appName {
+        case "Safari": return ["File", "Edit", "View", "History", "Bookmarks", "Window", "Help"]
+        case "Terminal": return ["Shell", "Edit", "View", "Window", "Help"]
+        case "Notes": return ["File", "Edit", "Format", "View", "Window", "Help"]
+        default: return ["File", "Edit", "View", "Go", "Window", "Help"]
+        }
+    }
+
+    private static func symbol(_ name: String, size: CGFloat) -> NSImage? {
+        NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: size, weight: .medium))
+    }
+
+    private static func menuBarText(_ text: String, weight: NSFont.Weight = .regular) -> NSAttributedString {
+        NSAttributedString(string: text, attributes: [
+            .font: NSFont.systemFont(ofSize: 13, weight: weight),
+            .foregroundColor: NSColor.white,
+        ])
+    }
+
+    /// Draws `text` vertically centred in the menu bar and returns its width.
+    @discardableResult
+    private func drawMenuBarText(_ text: String, weight: NSFont.Weight = .regular, at x: CGFloat, in bar: NSRect) -> CGFloat {
+        let string = Self.menuBarText(text, weight: weight)
+        let size = string.size()
+        string.draw(at: NSPoint(x: x, y: (bar.midY - size.height / 2).rounded()))
+        return size.width
+    }
+
+    /// Draws a template image in white, as the menu bar would.
+    private func drawMenuBarImage(_ image: NSImage?, centredAt x: CGFloat, in bar: NSRect) {
+        guard let image else { return }
+        let white = NSImage(size: image.size, flipped: false) { rect in
+            image.draw(in: rect)
+            NSColor.white.set()
+            rect.fill(using: .sourceAtop)
+            return true
+        }
+        let origin = NSPoint(x: (x - image.size.width / 2).rounded(), y: (bar.midY - image.size.height / 2).rounded(.down))
+        white.draw(in: NSRect(origin: origin, size: image.size))
+    }
+
+    // MARK: - Windows
 
     private func drawWindow(_ window: SimWindow, in bounds: NSRect) {
         // Convert from AX/Quartz coords (top-left origin) to AppKit coords (bottom-left origin)
